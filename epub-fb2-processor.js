@@ -152,14 +152,17 @@
       if (onProgress) onProgress(done, targets.length, path);
     }
 
-    // JSZip writes a valid ZIP. Explicitly store mimetype as the first uncompressed entry.
+    // Rebuild entry order so EPUB's mimetype is first and stored without compression.
+    const out = new JSZip();
     const mimeEntry = zip.file('mimetype');
-    if (!mimeEntry) zip.file('mimetype', EPUB_MIME, { compression: 'STORE' });
-    else {
-      const mimeText = await mimeEntry.async('text');
-      zip.file('mimetype', mimeText || EPUB_MIME, { compression: 'STORE' });
+    const mimeBytes = mimeEntry ? await mimeEntry.async('uint8array') : new TextEncoder().encode(EPUB_MIME);
+    out.file('mimetype', mimeBytes, { compression: 'STORE' });
+    for (const name of Object.keys(zip.files)) {
+      if (name === 'mimetype' || zip.files[name].dir) continue;
+      const entry = zip.file(name);
+      if (entry) out.file(name, await entry.async('uint8array'));
     }
-    const blob = await zip.generateAsync({
+    const blob = await out.generateAsync({
       type: 'blob',
       mimeType: EPUB_MIME,
       compression: 'DEFLATE',
