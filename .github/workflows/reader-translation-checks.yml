@@ -1,0 +1,32 @@
+name: Reader and translator checks
+
+on:
+  push:
+    branches:
+      - main
+      - "fix/**"
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check translator JavaScript
+        run: node --check translate-core.js
+      - name: Check reader inline JavaScript
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('book.html', 'utf8');
+          const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
+          const reader = scripts.find(source => source.includes('function renderBook'));
+          if (!reader) throw new Error('Reader inline script was not found');
+          new Function(reader);
+          console.log('Reader inline JavaScript syntax: OK');
+          NODE
