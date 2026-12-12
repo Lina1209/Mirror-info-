@@ -13,6 +13,7 @@
 
   let selectedFileText = '';
   let selectedFile = null;
+  let selectedTranslatedFile = null;
   let ocrWorkerPromise = null;
 
   const $ = (id) => document.getElementById(id);
@@ -176,7 +177,8 @@
   }
 
   function extension(file) {
-    return (file.name.split('.').pop() || '').toLowerCase();
+    const name = String(file?.name || '').toLowerCase();
+    return name.endsWith('.fb2.zip') ? 'fb2.zip' : (name.split('.').pop() || '');
   }
 
   function updateFileChip(file) {
@@ -249,9 +251,48 @@
     return result.value || '';
   }
 
+  // Чтение офисных пакетов без пересборки оригинала: извлекаем только текст для статистики.
+  async function readOfficeZip(file, ext) {
+    const JSZip = await ensureJSZip();
+    const zip = await JSZip.loadAsync(await file.arrayBuffer());
+    const names = Object.keys(zip.files);
+    const parts = [];
+    for (const name of names) {
+      if (zip.files[name].dir || !name.toLowerCase().endsWith('.xml')) continue;
+      const docx = ['docx','docm'].includes(ext) && /^word\/(document|footnotes|endnotes|comments|header\d+|footer\d+)\.xml$/i.test(name);
+      const pptx = ['pptx','pptm'].includes(ext) && /^ppt\/(slides\/slide\d+|notesSlides\/notesSlide\d+|charts\/chart\d+)\.xml$/i.test(name);
+      const xlsx = ['xlsx','xlsm'].includes(ext) && (name === 'xl/sharedStrings.xml' || /^xl\/worksheets\/sheet\d+\.xml$/i.test(name) || /^xl\/comments\d*\.xml$/i.test(name) || /^xl\/(drawings|charts)\/.+\.xml$/i.test(name));
+      const odf = ['odt','ods','odp'].includes(ext) && name === 'content.xml';
+      if (!docx && !pptx && !xlsx && !odf) continue;
+      const xml = await zip.file(name).async('string');
+      const doc = new DOMParser().parseFromString(xml, 'application/xml');
+      if (doc.querySelector('parsererror')) continue;
+      if (odf) {
+        const nodes = [...doc.getElementsByTagNameNS('*','p'), ...doc.getElementsByTagNameNS('*','h')];
+        for (const node of nodes) if (node.textContent?.trim()) parts.push(node.textContent.trim());
+      } else if (xlsx && name === 'xl/sharedStrings.xml') {
+        for (const node of doc.getElementsByTagNameNS('*','si')) if (node.textContent?.trim()) parts.push(node.textContent.trim());
+      } else {
+        const tags = doc.getElementsByTagNameNS('*', docx ? 't' : (xlsx ? 't' : 't'));
+        const values = [...tags].map(node => node.textContent || '').filter(value => value.trim());
+        if (values.length) parts.push(values.join(''));
+      }
+    }
+    return parts.join('\n\n');
+  }
+
   // Чтение FB2
   async function readFb2(file) {
-    const xml = await readText(file);
+    let xml;
+    if (extension(file) === 'fb2.zip') {
+      const JSZip = await ensureJSZip();
+      const zip = await JSZip.loadAsync(await file.arrayBuffer());
+      const entry = Object.keys(zip.files).find(name => /\.fb2$/i.test(name) && !zip.files[name].dir);
+      if (!entry) throw new Error('В архиве FB2 не найден файл .fb2.');
+      const bytes = await zip.file(entry).async('uint8array');
+      try { xml = new TextDecoder('utf-8', { fatal:true }).decode(bytes); }
+      catch (_) { xml = new TextDecoder('windows-1251').decode(bytes); }
+    } else xml = await readText(file);
 
     const doc = new DOMParser().parseFromString(
       xml,
@@ -474,9 +515,10 @@
     }
 
     if (ext === 'pdf') return await readPdf(file);
-    if (ext === 'docx') return await readDocx(file);
+    if (ext === 'docx' || ext === 'docm') return await readDocx(file);
+    if (['xlsx','xlsm','pptx','pptm','odt','ods','odp'].includes(ext)) return await readOfficeZip(file, ext);
     if (ext === 'epub') return await readEpub(file);
-    if (ext === 'fb2') return await readFb2(file);
+    if (ext === 'fb2' || ext === 'fb2.zip') return await readFb2(file);
 
     if (
       [
@@ -655,9 +697,9 @@
     }
 
     if ($('resultNote')) {
-      $('resultNote').textContent =
-        'Результат можно скопировать или скачать как TXT. ' +
-        'Для сложной вёрстки оригинала форматирование пока не сохраняется.';
+      $('resultNote').textContent = selectedTranslatedFile
+        ? 'Готовый файл сохранён в исходном формате. Структура и нетекстовые элементы исходного пакета сохранены; изменены текстовые блоки.'
+        : 'Результат можно скопировать или скачать как TXT.';
     }
 
     $('resultWrap')?.classList.remove('hidden');
@@ -667,6 +709,7 @@
   function clearSelection() {
     selectedFile = null;
     selectedFileText = '';
+    selectedTranslatedFile = null;
 
     if ($('fileInput')) {
       $('fileInput').value = '';
@@ -722,7 +765,7 @@
 
         if (!text) return;
 
-        const blob = new Blob(
+        const blob = selectedTranslatedFile?.blob || new Blob(
           ['\uFEFF', text],
           { type: 'text/plain;charset=utf-8' }
         );
@@ -732,7 +775,9 @@
         const a = document.createElement('a');
 
         a.href = url;
-        a.download = 'mirror-info-translation.txt';
+        const sourceName = selectedFile?.name || 'mirror-info-document';
+        const baseName = sourceName.replace(/\.[^.]+$/, '');
+        a.download = selectedTranslatedFile?.filename || (baseName + '.translated.txt');
 
         document.body.appendChild(a);
         a.click();
@@ -919,7 +964,43 @@
               'Подготавливаем перевод…'
             );
 
-            const result = await translateInParts(source);
+            let result;
+            selectedTranslatedFile = null;
+            const fileExt = selectedFile ? extension(selectedFile) : '';
+            const translateVisualText = async chunk => {
+              if (!Array.isArray(chunk)) return translateInParts(chunk);
+              const output = [];
+              for (let i = 0; i < chunk.length; i += 6) {
+                const group = chunk.slice(i, i + 6);
+                const translated = await translateInParts(group.join('\n'));
+                const lines = translated.split(/\r?\n/);
+                if (lines.length === group.length) output.push(...lines);
+                else for (const item of group) output.push(await translateInParts(item));
+              }
+              return output;
+            };
+            if (selectedFile && window.MirrorPackageProcessor?.extensions.includes(fileExt)) {
+              await ensureJSZip();
+              progress(72, 'Сохраняем структуру исходного документа…');
+              selectedTranslatedFile = await window.MirrorPackageProcessor.translate(
+                selectedFile,
+                translateVisualText,
+                label => progress(72, label)
+              );
+              result = selectedTranslatedFile.translatedText || source;
+            } else if (selectedFile && window.MirrorVisualProcessor?.extensions.includes(fileExt)) {
+              progress(72, 'Распознаём страницы и сохраняем их исходный вид…');
+              selectedTranslatedFile = await window.MirrorVisualProcessor.translate(
+                selectedFile,
+                translateVisualText,
+                label => progress(72, label)
+              );
+              result = selectedTranslatedFile.translatedText || source;
+            } else if (selectedFile) {
+              throw new Error('Для этого формата пока нет безопасного экспорта с сохранением исходной структуры. Оригинал остаётся нетронутым.');
+            } else {
+              result = await translateInParts(source);
+            }
 
             showResult(selectedFile, result);
 

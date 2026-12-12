@@ -17,14 +17,19 @@
 
   function localName(node) { return (node && node.localName) || ''; }
 
-  function textNodes(root) {
+  const FB2_METADATA = new Set(['first-name','last-name','middle-name','nickname','email','home-page','genre','lang','src-lang','isbn','id','program-used','date','version']);
+
+  function textNodes(root, mode) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
         const parent = node.parentElement;
         if (!parent) return NodeFilter.FILTER_REJECT;
         const blocked = parent.closest('script,style,code,pre,svg,math,[translate="no"],.notranslate');
-        return blocked ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+        if (blocked) return NodeFilter.FILTER_REJECT;
+        if (mode === 'fb2' && parent.closest(Array.from(FB2_METADATA).join(','))) return NodeFilter.FILTER_REJECT;
+        if (mode === 'fb2' && parent.closest('binary')) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
       }
     });
     const out = [];
@@ -32,19 +37,51 @@
     return out;
   }
 
-  async function translateXmlDocument(source, translateText, label) {
+  const BLOCKS = new Set(['p','h1','h2','h3','h4','h5','h6','li','blockquote','td','th','figcaption','dt','dd','subtitle','title','text-author','annotation','epigraph','cite','v']);
+  function distribute(runs, translated) {
+    if (runs.length <= 1) return [translated];
+    const chars = [...translated], weights = runs.map(run => [...run].length);
+    const total = weights.reduce((a,b) => a+b, 0) || 1;
+    const out = []; let cursor = 0;
+    for (let i=0;i<runs.length;i++) {
+      if (i===runs.length-1) { out.push(chars.slice(cursor).join('')); break; }
+      if (!weights[i]) { out.push(''); continue; }
+      let cut = Math.min(chars.length, cursor + Math.round(weights[i]/total*chars.length));
+      if (cut>cursor && cut<chars.length) {
+        let snap=-1;
+        for(let j=cut;j>=Math.max(cursor,cut-8);j--) if(chars[j]===' '){snap=j;break;}
+        if(snap<0) for(let j=cut;j<=Math.min(chars.length,cut+8);j++) if(chars[j]===' '){snap=j;break;}
+        if(snap>=0) cut=snap;
+      }
+      out.push(chars.slice(cursor,cut).join('')); cursor=cut;
+    }
+    return out;
+  }
+  function textGroups(root, mode) {
+    const groups = new Map(), loose = [];
+    for (const node of textNodes(root, mode)) {
+      let block = node.parentElement;
+      while (block && !BLOCKS.has(localName(block).toLowerCase())) block = block.parentElement;
+      if (!block) { loose.push([node]); continue; }
+      if (!groups.has(block)) groups.set(block, []);
+      groups.get(block).push(node);
+    }
+    return [...groups.values(), ...loose];
+  }
+  async function translateXmlDocument(source, translateText, label, mode) {
     const doc = parseXml(source, label);
-    const nodes = textNodes(doc.documentElement);
-    for (const node of nodes) {
-      const original = node.nodeValue;
+    const groups = textGroups(doc.documentElement, mode);
+    for (const nodes of groups) {
+      const original = nodes.map(node => node.nodeValue || '').join('');
       const leading = (original.match(/^\s*/) || [''])[0];
       const trailing = (original.match(/\s*$/) || [''])[0];
       const core = original.slice(leading.length, original.length - trailing.length);
-      if (!core) continue;
+      if (!core || !/\p{L}/u.test(core)) continue;
       const translated = await translateText(core);
-      if (typeof translated === 'string' && translated.trim()) {
-        node.nodeValue = leading + translated + trailing;
-      }
+      if (typeof translated !== 'string' || !translated.trim()) continue;
+      const value = leading + translated.trim() + trailing;
+      const parts = distribute(nodes.map(node => node.nodeValue || ''), value);
+      nodes.forEach((node, index) => { node.nodeValue = parts[index] ?? ''; });
     }
     return new XMLSerializer().serializeToString(doc);
   }
@@ -109,20 +146,23 @@
     let done = 0;
     for (const path of targets) {
       const source = await zip.file(path).async('text');
-      const translated = await translateXmlDocument(source, translateText, path);
+      const translated = await translateXmlDocument(source, translateText, path, 'epub');
       zip.file(path, translated);
       done++;
       if (onProgress) onProgress(done, targets.length, path);
     }
 
-    // JSZip writes a valid ZIP. Explicitly store mimetype as the first uncompressed entry.
+    // Rebuild entry order so EPUB's mimetype is first and stored without compression.
+    const out = new JSZip();
     const mimeEntry = zip.file('mimetype');
-    if (!mimeEntry) zip.file('mimetype', EPUB_MIME, { compression: 'STORE' });
-    else {
-      const mimeText = await mimeEntry.async('text');
-      zip.file('mimetype', mimeText || EPUB_MIME, { compression: 'STORE' });
+    const mimeBytes = mimeEntry ? await mimeEntry.async('uint8array') : new TextEncoder().encode(EPUB_MIME);
+    out.file('mimetype', mimeBytes, { compression: 'STORE' });
+    for (const name of Object.keys(zip.files)) {
+      if (name === 'mimetype' || zip.files[name].dir) continue;
+      const entry = zip.file(name);
+      if (entry) out.file(name, await entry.async('uint8array'));
     }
-    const blob = await zip.generateAsync({
+    const blob = await out.generateAsync({
       type: 'blob',
       mimeType: EPUB_MIME,
       compression: 'DEFLATE',
@@ -138,18 +178,21 @@
     catch (_) { xml = new TextDecoder('windows-1251').decode(bytes); }
     const doc = parseXml(xml, 'FB2');
     const root = doc.documentElement;
-    const nodes = textNodes(root);
+    const groups = textGroups(root, 'fb2');
     let done = 0;
-    for (const node of nodes) {
-      const original = node.nodeValue;
+    for (const nodes of groups) {
+      const original = nodes.map(node => node.nodeValue || '').join('');
       const leading = (original.match(/^\s*/) || [''])[0];
       const trailing = (original.match(/\s*$/) || [''])[0];
       const core = original.slice(leading.length, original.length - trailing.length);
-      if (!core) continue;
+      if (!core || !/\p{L}/u.test(core)) continue;
       const translated = await translateText(core);
-      if (typeof translated === 'string' && translated.trim()) node.nodeValue = leading + translated + trailing;
+      if (typeof translated === 'string' && translated.trim()) {
+        const parts = distribute(nodes.map(node => node.nodeValue || ''), leading + translated.trim() + trailing);
+        nodes.forEach((node, index) => { node.nodeValue = parts[index] ?? ''; });
+      }
       done++;
-      if (onProgress && done % 30 === 0) onProgress(done, nodes.length);
+      if (onProgress && done % 30 === 0) onProgress(done, groups.length);
     }
     const output = new XMLSerializer().serializeToString(doc);
     return new File(['\uFEFF', output], file.name.replace(/\.fb2$/i, '') + '-translated.fb2', {

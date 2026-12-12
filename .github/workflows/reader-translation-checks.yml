@@ -1,0 +1,44 @@
+name: Reader and translator checks
+
+on:
+  push:
+    branches:
+      - main
+      - "fix/**"
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check translator JavaScript
+        run: |
+          node --check translate-core.js
+          node --check document-package-processor.js
+          node --check epub-fb2-processor.js
+          node --check visual-document-processor.js
+      - name: Install browser test dependencies
+        run: |
+          npm install --no-save jszip@3.10.1 playwright
+          npx playwright install --with-deps chromium
+      - name: Test DOCX and XLSX package preservation
+        run: node tests/document-package-preservation.test.cjs
+      - name: Test EPUB, FB2, image and scanned-PDF pipelines
+        run: node tests/reader-format-browser.test.cjs
+      - name: Check reader inline JavaScript
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('book.html', 'utf8');
+          const scripts = html.split('<script>').slice(1).map(part => part.split('</script>')[0]);
+          const reader = scripts.find(source => source.includes('function renderBook'));
+          if (!reader) throw new Error('Reader inline script was not found');
+          new Function(reader);
+          console.log('Reader inline JavaScript syntax: OK');
+          NODE
