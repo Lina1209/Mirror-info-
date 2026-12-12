@@ -17,14 +17,19 @@
 
   function localName(node) { return (node && node.localName) || ''; }
 
-  function textNodes(root) {
+  const FB2_METADATA = new Set(['first-name','last-name','middle-name','nickname','email','home-page','genre','lang','src-lang','isbn','id','program-used','date','version']);
+
+  function textNodes(root, mode) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
         const parent = node.parentElement;
         if (!parent) return NodeFilter.FILTER_REJECT;
         const blocked = parent.closest('script,style,code,pre,svg,math,[translate="no"],.notranslate');
-        return blocked ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+        if (blocked) return NodeFilter.FILTER_REJECT;
+        if (mode === 'fb2' && parent.closest(Array.from(FB2_METADATA).join(','))) return NodeFilter.FILTER_REJECT;
+        if (mode === 'fb2' && parent.closest('binary')) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
       }
     });
     const out = [];
@@ -138,7 +143,7 @@
     catch (_) { xml = new TextDecoder('windows-1251').decode(bytes); }
     const doc = parseXml(xml, 'FB2');
     const root = doc.documentElement;
-    const nodes = textNodes(root);
+    const nodes = textNodes(root, 'fb2');
     let done = 0;
     for (const node of nodes) {
       const original = node.nodeValue;
