@@ -88,9 +88,12 @@ async function main() {
     });
     assert.deepEqual(pdfResults, { filename:'scan.translated.pdf', changed:2, pages:2, type:'application/pdf' });
     // Real OCR smoke test: Tesseract.js downloads its actual runtime and rus+eng model.
-    await page.addScriptTag({ url: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js' });
-    await page.addScriptTag({ url: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js' });
-    const realResults = await page.evaluate(async () => {
+    const realPage = await browser.newPage();
+    await realPage.setContent('<!doctype html><html><head></head><body></body></html>');
+    await realPage.addScriptTag({ content: fs.readFileSync('visual-document-processor.js', 'utf8') });
+    await realPage.addScriptTag({ url: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js' });
+    await realPage.addScriptTag({ url: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js' });
+    const realResults = await realPage.evaluate(async () => {
       const source = document.createElement('canvas');
       source.width = 1200;
       source.height = 260;
