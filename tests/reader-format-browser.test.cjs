@@ -87,6 +87,48 @@ async function main() {
       return { filename: result.filename, changed: result.changed, pages: window.__pdfPageCount, type: result.blob.type };
     });
     assert.deepEqual(pdfResults, { filename:'scan.translated.pdf', changed:2, pages:2, type:'application/pdf' });
+    // Real OCR smoke test: Tesseract.js downloads its actual runtime and rus+eng model.
+    await page.addScriptTag({ url: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js' });
+    await page.addScriptTag({ url: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js' });
+    const realResults = await page.evaluate(async () => {
+      const source = document.createElement('canvas');
+      source.width = 1200;
+      source.height = 260;
+      const c = source.getContext('2d');
+      c.fillStyle = '#fff';
+      c.fillRect(0, 0, source.width, source.height);
+      c.fillStyle = '#111';
+      c.font = 'bold 86px Arial';
+      c.textBaseline = 'middle';
+      c.fillText('HELLO SCANNED PAGE', 45, 130);
+      const png = await new Promise(resolve => source.toBlob(resolve, 'image/png'));
+      const imageFile = new File([png], 'real-scan.png', { type: 'image/png' });
+      const imageResult = await MirrorVisualProcessor.translate(imageFile, async () => 'ПРИВЕТ СКАН', () => {});
+      if (!imageResult.translatedText.trim()) throw new Error('Real OCR did not return recognized image text');
+
+      const pdfMaker = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'pt', format: [900, 240] });
+      pdfMaker.addImage(source.toDataURL('image/png'), 'PNG', 0, 0, 900, 195);
+      pdfMaker.addPage([900, 240], 'landscape');
+      pdfMaker.addImage(source.toDataURL('image/png'), 'PNG', 0, 0, 900, 195);
+      const pdfBlob = pdfMaker.output('blob');
+      const pdfFile = new File([pdfBlob], 'real-scanned-book.pdf', { type: 'application/pdf' });
+      const pdfResult = await MirrorVisualProcessor.translate(pdfFile, async () => 'ПРИВЕТ СТРАНИЦА', () => {});
+      if (!pdfResult.translatedText.trim()) throw new Error('Real OCR did not return recognized PDF text');
+      const outputPdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(await pdfResult.blob.arrayBuffer()) }).promise;
+      return {
+        imageText: imageResult.translatedText,
+        imageSize: [ (await createImageBitmap(imageResult.blob)).width, source.height ],
+        pdfText: pdfResult.translatedText,
+        pdfPages: outputPdf.numPages,
+        pdfFilename: pdfResult.filename
+      };
+    });
+    assert.match(realResults.imageText, /ПРИВЕТ СКАН/);
+    assert.match(realResults.pdfText, /ПРИВЕТ СТРАНИЦА/);
+    assert.equal(realResults.pdfPages, 2);
+    assert.equal(realResults.pdfFilename, 'real-scanned-book.translated.pdf');
+    console.log('REAL Tesseract OCR on generated scan image: PASS');
+    console.log('REAL PDF.js + Tesseract OCR on 2-page scanned PDF: PASS');
     console.log('EPUB/FB2 browser translation + cover preservation: PASS');
     console.log('Image OCR/reconstruction pipeline (stubbed OCR): PASS');
     console.log('Scanned-PDF page reconstruction pipeline (stubbed PDF/OCR): PASS');
