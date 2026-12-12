@@ -23,6 +23,10 @@ jobs:
           node --check document-package-processor.js
           node --check epub-fb2-processor.js
           node --check visual-document-processor.js
+      - name: Install package preservation test dependency
+        run: npm install --no-save jszip@3.10.1
+      - name: Test DOCX and XLSX package preservation
+        run: node tests/document-package-preservation.test.cjs
       - name: Check reader inline JavaScript
         run: |
           node <<'NODE'
