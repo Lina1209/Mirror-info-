@@ -697,9 +697,16 @@
     }
 
     if ($('resultNote')) {
-      $('resultNote').textContent = selectedTranslatedFile
-        ? 'Готовый файл сохранён в исходном формате. Структура и нетекстовые элементы исходного пакета сохранены; изменены текстовые блоки.'
-        : 'Результат можно скопировать или скачать как TXT.';
+      const ext = extension(file);
+      if (selectedTranslatedFile && ext === 'pdf') {
+        $('resultNote').textContent = 'Сформирован PDF с переведёнными страницами. Страницы сохранены как изображения; текстовый слой, ссылки, закладки и исходные метаданные не переносятся. Результат необходимо проверить.';
+      } else if (selectedTranslatedFile && ['docx','docm','xlsx','xlsm','pptx','pptm','odt','ods','odp','epub','fb2','fb2.zip','rtf'].includes(ext)) {
+        $('resultNote').textContent = 'Файл выгружен с исходным расширением. Пакетные элементы и многие стили сохранены, но длина перевода может изменить переносы строк, таблицы и расположение текста. Проверьте готовый документ.';
+      } else if (selectedTranslatedFile) {
+        $('resultNote').textContent = 'Переведённый файл подготовлен для скачивания. Проверьте изображения и распознанный текст перед использованием.';
+      } else {
+        $('resultNote').textContent = 'Текстовый результат можно скопировать или скачать как TXT.';
+      }
     }
 
     $('resultWrap')?.classList.remove('hidden');
