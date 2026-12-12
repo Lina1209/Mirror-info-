@@ -966,29 +966,38 @@
 
             let result;
             selectedTranslatedFile = null;
-            if (selectedFile && (window.MirrorPackageProcessor?.extensions.includes(extension(selectedFile)) || window.MirrorVisualProcessor?.extensions.includes(extension(selectedFile)))) {
+            const fileExt = selectedFile ? extension(selectedFile) : '';
+            const translateVisualText = async chunk => {
+              if (!Array.isArray(chunk)) return translateInParts(chunk);
+              const output = [];
+              for (let i = 0; i < chunk.length; i += 6) {
+                const group = chunk.slice(i, i + 6);
+                const translated = await translateInParts(group.join('\n'));
+                const lines = translated.split(/\r?\n/);
+                if (lines.length === group.length) output.push(...lines);
+                else for (const item of group) output.push(await translateInParts(item));
+              }
+              return output;
+            };
+            if (selectedFile && window.MirrorPackageProcessor?.extensions.includes(fileExt)) {
               await ensureJSZip();
-              progress(72, 'Сохраняем исходную структуру документа…');
+              progress(72, 'Сохраняем структуру исходного документа…');
               selectedTranslatedFile = await window.MirrorPackageProcessor.translate(
                 selectedFile,
-                async chunk => {
-                  if (!Array.isArray(chunk)) return translateInParts(chunk);
-                  const output = [];
-                  for (let i = 0; i < chunk.length; i += 6) {
-                    const group = chunk.slice(i, i + 6);
-                    const joined = group.join('\n');
-                    const translated = await translateInParts(joined);
-                    const lines = translated.split(/\r?\n/);
-                    if (lines.length === group.length) output.push(...lines);
-                    else for (const item of group) output.push(await translateInParts(item));
-                  }
-                  return output;
-                },
+                translateVisualText,
+                label => progress(72, label)
+              );
+              result = selectedTranslatedFile.translatedText || source;
+            } else if (selectedFile && window.MirrorVisualProcessor?.extensions.includes(fileExt)) {
+              progress(72, 'Распознаём страницы и сохраняем их исходный вид…');
+              selectedTranslatedFile = await window.MirrorVisualProcessor.translate(
+                selectedFile,
+                translateVisualText,
                 label => progress(72, label)
               );
               result = selectedTranslatedFile.translatedText || source;
             } else if (selectedFile) {
-              throw new Error('Для PDF, сканированных страниц и изображений ещё не подключён безопасный экспорт с сохранением исходной страницы. Текст можно распознать, но файл не будет подменён TXT. Оригинал остаётся нетронутым.');
+              throw new Error('Для этого формата пока нет безопасного экспорта с сохранением исходной структуры. Оригинал остаётся нетронутым.');
             } else {
               result = await translateInParts(source);
             }
