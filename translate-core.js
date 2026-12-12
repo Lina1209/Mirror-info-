@@ -966,7 +966,7 @@
 
             let result;
             selectedTranslatedFile = null;
-            if (selectedFile && window.MirrorPackageProcessor?.extensions.includes(extension(selectedFile))) {
+            if (selectedFile && (window.MirrorPackageProcessor?.extensions.includes(extension(selectedFile)) || window.MirrorVisualProcessor?.extensions.includes(extension(selectedFile)))) {
               await ensureJSZip();
               progress(72, 'Сохраняем исходную структуру документа…');
               selectedTranslatedFile = await window.MirrorPackageProcessor.translate(
