@@ -177,7 +177,8 @@
   }
 
   function extension(file) {
-    return (file.name.split('.').pop() || '').toLowerCase();
+    const name = String(file?.name || '').toLowerCase();
+    return name.endsWith('.fb2.zip') ? 'fb2.zip' : (name.split('.').pop() || '');
   }
 
   function updateFileChip(file) {
