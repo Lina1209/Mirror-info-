@@ -17,12 +17,52 @@ async function zipLoad(file){if(!global.JSZip)throw new Error('Не загруж
 async function office(file,ext,batch,onProgress){const zip=await zipLoad(file),names=Object.keys(zip.files);if(zip.file('EncryptedPackage')||zip.file('encryption.xml'))throw new Error('Файл защищён паролем. Снимите защиту и повторите.');let changed=0,done=0;for(const name of names){if(zip.files[name].dir||!name.toLowerCase().endsWith('.xml'))continue;const xml=await zip.file(name).async('string');let next=xml;if(['docx','docm'].includes(ext)){if(/^word\/(document|footnotes|endnotes|comments|header\d+|footer\d+)\.xml$/i.test(name))next=await rewriteContainers(xml,'w:p','w:t',batch);else if(/^word\/(charts|diagrams)\/.+\.xml$/i.test(name))next=await rewriteContainers(xml,'a:p','a:t',batch);}else if(['pptx','pptm'].includes(ext)){if(/^ppt\/(slides\/slide\d+|notesSlides\/notesSlide\d+|charts\/chart\d+|diagrams\/.+)\.xml$/i.test(name))next=await rewriteContainers(xml,'a:p','a:t',batch);}else if(['xlsx','xlsm'].includes(ext)){if(name==='xl/sharedStrings.xml')next=await rewriteContainers(xml,'si','t',batch);else if(/^xl\/worksheets\/sheet\d+\.xml$/i.test(name))next=await rewriteContainers(xml,'is','t',batch);else if(/^xl\/comments\d*\.xml$/i.test(name))next=await rewriteContainers(xml,'text','t',batch);else if(/^xl\/(drawings|charts)\/.+\.xml$/i.test(name))next=await rewriteContainers(xml,'a:p','a:t',batch);}else if(['odt','ods','odp'].includes(ext)&&['content.xml','styles.xml'].includes(name))next=await rewriteLoose(xml,batch);if(next!==xml){zip.file(name,next);changed++;}done++;onProgress?.('Пакет: '+done+' из '+names.length+' частей');}if(!changed)throw new Error('В пакете не найдены текстовые блоки. Оригинал не изменён.');return zip.generateAsync({type:'blob',mimeType:MIME[ext]||'application/octet-stream',compression:'DEFLATE',compressionOptions:{level:6}});}
 function rtfSpans(input){const skip=new Set(['fonttbl','colortbl','stylesheet','info','pict','object','datastore','themedata','colorschememapping','latentstyles','listtable','listoverridetable','revtbl','rsidtbl','generator','xmlnstbl','filetbl','fldinst','datafield','xmlopen','xmlclose','blipuid','nonshppict','shppict']);const stack=[{skip:false,uc:1,cp:'windows-1252'}],out=[];let open=null;const cur=()=>stack[stack.length-1],flush=()=>{if(open?.text)out.push(open);open=null;},add=(start,end,ch)=>{if(!open)open={start,end,text:ch};else{open.end=end;open.text+=ch;}};const ctl=i=>{let j=i;while(/[A-Za-z]/.test(input[j]||''))j++;const word=input.slice(i,j).toLowerCase();let num=null;if(input[j]==='-'||/[0-9]/.test(input[j]||'')){let k=j;if(input[k]==='-')k++;while(/[0-9]/.test(input[k]||''))k++;num=Number(input.slice(j,k));j=k;}if(input[j]===' ')j++;return{word,num,next:j};};for(let i=0;i<input.length;){const c=input[i];if(c==='{'){flush();const f={...cur()};if(!f.skip){const d=ctl(i+2);if(input[i+1]==='*'||skip.has(d.word))f.skip=true;}stack.push(f);i++;continue;}if(c==='}'){flush();if(stack.length>1)stack.pop();i++;continue;}if(c==='\\'){if(input[i+1]==="'"){const b=parseInt(input.slice(i+2,i+4),16);if(!cur().skip&&Number.isFinite(b)){let ch;try{ch=new TextDecoder(cur().cp).decode(new Uint8Array([b]));}catch{ch=String.fromCharCode(b);}add(i,i+4,ch);}i+=4;continue;}const x=ctl(i+1);if(x.word==='u'&&x.num!==null){if(!cur().skip)add(i,Math.min(input.length,x.next+cur().uc),String.fromCharCode(x.num<0?x.num+65536:x.num));i=Math.min(input.length,x.next+cur().uc);continue;}if(['\\','{','}'].includes(x.word)){if(!cur().skip)add(i,x.next,x.word);i=x.next;continue;}if(x.word==='tab'){if(!cur().skip)add(i,x.next,'\t');i=x.next;continue;}flush();if(x.word==='ansicpg'&&x.num)cur().cp='windows-'+x.num;if(x.word==='uc'&&x.num!==null)cur().uc=x.num;i=x.next;continue;}if(!cur().skip){if(c==='\r'||c==='\n'){flush();i++;continue;}add(i,i+1,c);}i++;}flush();return out;}
 function rtfEncode(s){let out='';for(const ch of s){const cp=ch.codePointAt(0);if(ch==='\\')out+='\\\\';else if(ch==='{')out+='\\{';else if(ch==='}')out+='\\}';else if(ch==='\n')out+='\\line ';else if(ch==='\t')out+='\\tab ';else if(cp>=32&&cp<127)out+=ch;else out+='\\u'+(cp>32767?cp-65536:cp)+'?';}return out;}
+async function translateTextFile(file,ext,batch){
+const bytes=await file.arrayBuffer();let raw;
+try{raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{raw=new TextDecoder('windows-1251').decode(bytes);}
+const bom=raw.charCodeAt(0)===0xfeff?'\ufeff':'',source=raw.replace(/^\ufeff/,'');
+if(['html','htm','xml'].includes(ext)){
+const mask=[],token='__MIRROR_MASK_'+Date.now()+'_';
+let safe=source.replace(/<!--[\s\S]*?-->|<(script|style|pre|code)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,m=>token+(mask.push(m)-1)+'__');
+safe=await rewriteLoose(safe,batch);
+safe=safe.replace(new RegExp(token+'(\\d+)__','g'),(_,n)=>mask[+n]||'');
+return new Blob([bom,safe],{type:ext==='xml'?'application/xml;charset=utf-8':'text/html;charset=utf-8'});
+}
+if(ext==='json'){
+let value;try{value=JSON.parse(source);}catch{throw new Error('JSON повреждён. Оригинал не изменён.');}
+const walk=async node=>{if(Array.isArray(node)){for(let i=0;i<node.length;i++){if(typeof node[i]==='string'&&needs(node[i]))node[i]=(await batch([node[i]]))[0];else if(node[i]&&typeof node[i]==='object')await walk(node[i]);}}else if(node&&typeof node==='object'){for(const k of Object.keys(node)){if(typeof node[k]==='string'&&needs(node[k]))node[k]=(await batch([node[k]]))[0];else if(node[k]&&typeof node[k]==='object')await walk(node[k]);}}};
+await walk(value);return new Blob([bom,JSON.stringify(value,null,2)+'\n'],{type:'application/json;charset=utf-8'});
+}
+if(['csv','tsv'].includes(ext)){
+const delimiter=ext==='tsv'?'\t':((source.slice(0,4000).split(';').length>source.slice(0,4000).split(',').length)?';':',');
+const rows=[];let row=[],cell='',quoted=false;
+for(let i=0;i<source.length;i++){const c=source[i];if(quoted){if(c==='"'&&source[i+1]==='"'){cell+='"';i++;}else if(c==='"')quoted=false;else cell+=c;}else if(c==='"')quoted=true;else if(c===delimiter){row.push(cell);cell='';}else if(c==='\n'){row.push(cell);rows.push(row);row=[];cell='';}else if(c!=='\r')cell+=c;}
+if(cell.length||row.length){row.push(cell);rows.push(row);}
+const refs=[];rows.forEach((r,ri)=>r.forEach((v,ci)=>{if(needs(v)&&!/^=/.test(v))refs.push([ri,ci,v]);}));
+const vals=await batch(refs.map(x=>x[2]));refs.forEach((x,i)=>rows[x[0]][x[1]]=vals[i]??x[2]);
+const quote=v=>/[",\r\n]/.test(v)||v.includes(delimiter)?'"'+v.replace(/"/g,'""')+'"':v;
+return new Blob([bom,rows.map(r=>r.map(quote).join(delimiter)).join('\n')],{type:ext==='tsv'?'text/tab-separated-values;charset=utf-8':'text/csv;charset=utf-8'});
+}
+if(['srt','vtt'].includes(ext)){
+const lines=source.split(/(\r?\n)/),out=[];let i=0;
+while(i<lines.length){const line=lines[i];if(/^\d+\s*$/.test(line)||/-->/.test(line)||(/^WEBVTT/i.test(line)&&ext==='vtt')||!needs(line)){out.push(line);i++;continue;}
+let j=i;while(j<lines.length&&lines[j]!==undefined&&!/^\d+\s*$/.test(lines[j])&&!/-->/.test(lines[j])&&needs(lines[j]))j+=2;
+const block=lines.slice(i,j).filter((x,idx)=>idx%2===0).join('\n');const translated=(await batch([block]))[0]||block;
+const nextLines=translated.split('\n');let k=0;for(let p=i;p<j;p++){if((p-i)%2===0)out.push(nextLines[k++]??'');else out.push(lines[p]);}i=j;
+}
+return new Blob([bom,out.join('')],{type:ext==='vtt'?'text/vtt;charset=utf-8':'application/x-subrip'});
+}
+const chunks=source.split(/(\r?\n\s*\r?\n)/),vals=[];
+for(const chunk of chunks){if(/^\r?\n\s*\r?\n$/.test(chunk)||!needs(chunk)){vals.push(chunk);continue;}vals.push((await batch([chunk]))[0]??chunk);}
+return new Blob([bom,vals.join('')],{type:'text/plain;charset=utf-8'});
+}
 async function translate(file,translateText,onProgress){const ext=EXT(file.name),parts=[];const batch=async items=>{const out=[];for(let i=0;i<items.length;i++){const v=items[i];if(!needs(v)){out.push(v);continue;}onProgress?.('Переводим блок '+(i+1)+' из '+items.length);const t=await translateText(v);out.push(t||v);parts.push(t||v);}return out;};let blob,changed=0;
 if(['docx','docm','xlsx','xlsm','pptx','pptm','odt','ods','odp'].includes(ext)){blob=await office(file,ext,batch,onProgress);changed=1;}
 else if(ext==='epub'){if(!global.MirrorDocumentProcessor)throw new Error('Не подключён EPUB/FB2 процессор.');blob=await global.MirrorDocumentProcessor.translateEpub(file,async t=>(await batch([t]))[0],(n,total)=>onProgress?.('Глава '+n+' из '+total));changed=1;}
 else if(ext==='fb2'||ext==='fb2.zip'){if(!global.MirrorDocumentProcessor)throw new Error('Не подключён EPUB/FB2 процессор.');if(ext==='fb2.zip'){const zip=await zipLoad(file),name=Object.keys(zip.files).find(x=>/\.fb2$/i.test(x)&&!zip.files[x].dir);if(!name)throw new Error('В архиве не найден FB2.');const inner=await zip.file(name).async('uint8array'),f=new File([inner],name,{type:MIME.fb2}),translated=await global.MirrorDocumentProcessor.translateFb2(f,async t=>(await batch([t]))[0]);zip.file(name,await translated.arrayBuffer());blob=await zip.generateAsync({type:'blob',mimeType:'application/zip',compression:'DEFLATE'});}else blob=await global.MirrorDocumentProcessor.translateFb2(file,async t=>(await batch([t]))[0]);changed=1;}
 else if(ext==='rtf'){const raw=new TextDecoder('windows-1252').decode(await file.arrayBuffer()),spans=rtfSpans(raw).filter(x=>needs(x.text));if(!spans.length)throw new Error('В RTF не найден видимый текст.');const vals=await batch(spans.map(x=>x.text));let out=raw;for(let i=spans.length-1;i>=0;i--){const x=spans[i];out=out.slice(0,x.start)+rtfEncode(align(x.text,vals[i]??x.text))+out.slice(x.end);}blob=new Blob([new TextEncoder().encode(out)],{type:MIME.rtf});changed=1;}
+else if(['txt','md','log','ini','yml','yaml','csv','tsv','json','html','htm','xml','srt','vtt'].includes(ext)){blob=await translateTextFile(file,ext,batch);changed=1;}
 else throw new Error('Экспорт с сохранением структуры для этого формата ещё не подключён. Оригинал не изменён.');
 return{blob,filename:baseName(file.name)+'.translated.'+ext,changed,translatedText:parts.join('\n\n')};}
-global.MirrorPackageProcessor=Object.freeze({translate,extensions:['docx','docm','xlsx','xlsm','pptx','pptm','odt','ods','odp','epub','fb2','fb2.zip','rtf']});
+global.MirrorPackageProcessor=Object.freeze({translate,extensions:['docx','docm','xlsx','xlsm','pptx','pptm','odt','ods','odp','epub','fb2','fb2.zip','rtf','txt','md','log','ini','yml','yaml','csv','tsv','json','html','htm','xml','srt','vtt']});
 })(window);
