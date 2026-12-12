@@ -435,6 +435,14 @@
         }
         .site-footer a:hover { text-decoration: underline; }
 
+        .page-jump{width:min(840px,calc(100vw - 28px));display:flex;align-items:center;gap:12px;padding:8px 14px;margin:8px auto 0;border:1px solid var(--toolbar-border);border-radius:16px;background:var(--toolbar-bg);color:var(--toolbar-text)}
+        .page-jump input[type=range]{flex:1;min-width:80px;accent-color:var(--accent)}
+        .page-jump__value{min-width:74px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+        #btnDownloadOriginal:disabled{opacity:.45;cursor:not-allowed}
+        #flipbook.reader-fallback{display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:pan-y}
+        #flipbook.reader-fallback>.page,#flipbook.reader-fallback>.hard{display:none!important}
+        #flipbook.reader-fallback>.page.is-active,#flipbook.reader-fallback>.hard.is-active{display:flex!important;width:100%!important;height:100%!important}
+        @media(max-width:520px){.page-jump{gap:8px;padding:8px 10px}.page-jump__label{font-size:11px}}
         .font-size-badge {
             display: inline-flex;
             align-items: center;
@@ -535,6 +543,7 @@
     <header class="toolbar">
         <button type="button" class="t-btn" id="btnMenu"><i class="fa-solid fa-bars"></i> Меню</button>
         <button type="button" class="t-btn t-btn--primary" id="btnShelf"><i class="fa-solid fa-book-bookmark"></i> Книжная полка</button>
+        <button type="button" class="t-btn" id="btnDownloadOriginal" disabled title="Скачать исходный файл"><i class="fa-solid fa-download"></i> Скачать оригинал</button>
         <button type="button" class="t-btn" id="btnToc"><i class="fa-solid fa-list"></i> Оглавление</button>
         <button type="button" class="t-btn" id="btnBookmarks"><i class="fa-regular fa-bookmark"></i> Закладки</button>
         <button type="button" class="t-btn" id="btnAboutBook"><i class="fa-solid fa-circle-info"></i> О книге</button>
@@ -578,7 +587,7 @@
         <button type="button" class="t-btn t-btn--primary" style="width:100%; justify-content:center;" id="uploadToShelfBtn">
             <i class="fa-solid fa-upload"></i> Загрузить книгу на полку
         </button>
-        <input type="file" id="shelfFileInput" accept=".txt,.fb2,.md,.epub,.docx,.pdf,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf" multiple style="display:none;">
+        <input type="file" id="shelfFileInput" accept=".txt,.fb2,.md,.epub,.docx,.pdf,.rtf,.html,.htm,.csv,.tsv,.json,.xml,.log,.srt,.vtt,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf,text/plain,text/html,text/csv" multiple style="display:none;">
         <div class="shelf-grid" id="shelfGrid"></div>
     </div>
 
@@ -696,12 +705,25 @@
         <span class="page-indicator" id="pageIndicator">Обложка</span>
         <button type="button" class="t-btn t-btn--primary" id="nextBtn">Вперёд <i class="fa-solid fa-chevron-right"></i></button>
     </footer>
+    <div class="page-jump" aria-label="Переход к странице"><span class="page-jump__label">Страница</span><input id="pageSlider" type="range" min="1" max="1" value="1" step="1" aria-label="Выбрать страницу книги"><span class="page-jump__value" id="pageSliderValue">1 / 1</span></div>
     <div class="timer-toast" id="timerToast" hidden>Таймер: <span id="timerRemain">15:00</span></div>
 
     <script>
-        $(document).ready(function () {
+        $(document).ready(async function () {
             const SHELF_KEY = 'mirror_reader_shelf_v1';
             const PREFS_KEY = 'mirror_reader_prefs_v1';
+            const READER_DB_NAME = 'mirror_info_reader_v2'; let readerDbPromise = null;
+            function openReaderDb(){if(!('indexedDB'in window))return Promise.reject(new Error('Браузер не поддерживает хранилище книг.'));if(!readerDbPromise)readerDbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open(READER_DB_NAME,1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('books'))d.createObjectStore('books',{keyPath:'id'});if(!d.objectStoreNames.contains('originals'))d.createObjectStore('originals',{keyPath:'id'});};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});return readerDbPromise;}
+            function idbRequest(r){return new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+            async function readAllShelfBooks(){const d=await openReaderDb();return idbRequest(d.transaction('books','readonly').objectStore('books').getAll());}
+            async function writeShelfBooks(books){const d=await openReaderDb();return new Promise((resolve,reject)=>{const tx=d.transaction('books','readwrite'),s=tx.objectStore('books');s.clear();books.forEach(b=>s.put(b));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}
+            async function saveOriginalFile(id,file){const d=await openReaderDb();return new Promise((resolve,reject)=>{const tx=d.transaction('originals','readwrite');tx.objectStore('originals').put({id,name:file.name,type:file.type||'application/octet-stream',lastModified:file.lastModified||Date.now(),blob:file});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
+            async function getOriginalFile(id){const d=await openReaderDb();return idbRequest(d.transaction('originals','readonly').objectStore('originals').get(id));}
+            async function deleteOriginalFile(id){const d=await openReaderDb();return new Promise((resolve,reject)=>{const tx=d.transaction('originals','readwrite');tx.objectStore('originals').delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
+            async function downloadOriginalFile(id){const rec=await getOriginalFile(id);if(!rec?.blob){alert('Оригинал не найден. Загрузите книгу ещё раз.');return;}const u=URL.createObjectURL(rec.blob),a=document.createElement('a');a.href=u;a.download=rec.name||'book';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500);}
+            async function updateOriginalDownloadButton(book){const b=$('#btnDownloadOriginal');b.prop('disabled',true);if(!book||book.id==='book_mirror_welcome')return;try{const rec=await getOriginalFile(book.id);b.prop('disabled',!rec?.blob);}catch(e){console.warn(e);}}
+            function enableTurnFallback(){$.fn.turn=function(method,value){const $b=this;if(typeof method==='object'){const st={page:1,pages:$b.children().length,options:method};$b.data('turn',st).addClass('reader-fallback');$b.children().removeClass('is-active').first().addClass('is-active');return $b;}const st=$b.data('turn');if(!st)return $b;if(method==='pages')return st.pages;if(method==='page'&&value===undefined)return st.page;if(method==='page'){const p=Math.max(1,Math.min(st.pages,Number(value)||1));st.page=p;$b.children().removeClass('is-active').eq(p-1).addClass('is-active');if(st.options?.when?.turned)st.options.when.turned.call($b[0],null,p);$b.trigger('turned',[p]);return $b;}if(method==='next')return $b.turn('page',st.page+1);if(method==='previous')return $b.turn('page',st.page-1);return $b;};}
+            function syncPageControls(page,total){$('#pageSlider').attr('max',total).val(page);$('#pageSliderValue').text(page+' / '+total);}
 
             let prefs = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
             prefs = {
@@ -739,16 +761,9 @@
                 }
             ];
 
-            function getShelf() {
-                const saved = JSON.parse(localStorage.getItem(SHELF_KEY) || 'null');
-                return (saved && saved.length) ? saved : defaultBooks;
-            }
-
-            function saveShelf(books) {
-                localStorage.setItem(SHELF_KEY, JSON.stringify(books));
-            }
-
-            let shelf = getShelf();
+            async function getShelf(){try{const saved=await readAllShelfBooks();if(saved?.length)return saved;const legacy=JSON.parse(localStorage.getItem(SHELF_KEY)||'null');if(legacy?.length){await writeShelfBooks(legacy);localStorage.removeItem(SHELF_KEY);return legacy;}}catch(e){console.warn('IndexedDB shelf load failed',e);const legacy=JSON.parse(localStorage.getItem(SHELF_KEY)||'null');if(legacy?.length)return legacy;}return defaultBooks;}
+            async function saveShelf(books){await writeShelfBooks(books);try{localStorage.removeItem(SHELF_KEY);}catch(e){}}
+            let shelf = await getShelf();
             let currentBook = shelf[0] || defaultBooks[0];
             let isSpeaking = false;
 
@@ -835,6 +850,7 @@
             function renderBook(bookData, targetPage = null) {
                 stopSpeech();
                 currentBook = bookData;
+                updateOriginalDownloadButton(bookData);
                 const { pages, toc } = paginateBook(bookData);
 
                 $('#bookContainer').html('<div id="flipbook"></div>');
@@ -877,31 +893,11 @@
                 const w = displayMode === 'single' ? Math.min(440, window.innerWidth - 28) : 840;
                 const h = isMobile ? 490 : 550;
 
-                $fb.turn({
-                    width: w,
-                    height: h,
-                    autoCenter: true,
-                    display: displayMode,
-                    acceleration: true,
-                    gradients: true,
-                    elevation: 50,
-                    when: {
-                        turning: () => { stopSpeech(); playPageSound(); },
-                        turned: (e, page) => {
-                            const total = $fb.turn('pages');
-                            const ind = document.getElementById('pageIndicator');
-                            if (page === 1) ind.textContent = 'Обложка';
-                            else if (page === total) ind.textContent = 'Конец книги';
-                            else ind.textContent = `Стр. ${page - 2} из ${total - 4}`;
-                            localStorage.setItem('last_page_' + bookData.id, String(page));
-                        }
-                    }
-                });
+                const turnOptions={width:w,height:h,autoCenter:true,display:displayMode,acceleration:true,gradients:true,elevation:50,when:{turning:()=>{stopSpeech();playPageSound();},turned:(e,page)=>{const total=$fb.turn('pages'),ind=document.getElementById('pageIndicator');if(ind){if(page===1)ind.textContent='Обложка';else if(page===total)ind.textContent='Конец книги';else ind.textContent=`Стр. ${Math.max(1,page-2)} из ${Math.max(1,total-4)}`;}syncPageControls(page,total);localStorage.setItem('last_page_'+bookData.id,String(page));}}};
+                try{if(typeof $.fn.turn!=='function')enableTurnFallback();$fb.turn(turnOptions);}catch(err){console.warn('Turn.js unavailable; page fallback enabled',err);enableTurnFallback();$fb.removeData('turn').turn(turnOptions);}
 
                 const savedPage = targetPage || parseInt(localStorage.getItem('last_page_' + bookData.id) || '1', 10);
-                if (savedPage > 1 && savedPage <= $fb.turn('pages')) {
-                    $fb.turn('page', savedPage);
-                }
+                if(savedPage>1&&savedPage<=$fb.turn('pages'))$fb.turn('page',savedPage);else syncPageControls(1,$fb.turn('pages'));
             }
 
             // --- Озвучка текста (Читать вслух) ---
@@ -959,13 +955,8 @@
                 }
             });
 
-            $('#shelfGrid').on('click', '[data-del-book]', function (e) {
-                e.stopPropagation();
-                const id = $(this).data('del-book');
-                shelf = shelf.filter(b => b.id !== id);
-                saveShelf(shelf);
-                renderShelf();
-            });
+            $('#shelfGrid').on('click','[data-del-book]',async function(e){e.stopPropagation();const id=$(this).data('del-book');shelf=shelf.filter(b=>b.id!==id);try{await saveShelf(shelf);await deleteOriginalFile(id);}catch(err){console.error(err);alert('Не удалось полностью удалить книгу из хранилища.');}renderShelf();});
+            $('#btnDownloadOriginal').on('click',async()=>{if(!currentBook)return;try{await downloadOriginalFile(currentBook.id);}catch(err){alert(err.message||'Не удалось скачать оригинал.');}});
 
             // Загрузка файлов на полку
             $('#uploadToShelfBtn').on('click', () => $('#shelfFileInput').click());
@@ -977,6 +968,7 @@
                     try {
                         const parsed = await parseAnyFile(file);
                         parsed.id = 'book_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                        await saveOriginalFile(parsed.id, file);
                         shelf.unshift(parsed);
                         lastParsed = parsed;
                     } catch (err) {
@@ -984,7 +976,7 @@
                         alert(`Не удалось прочитать файл «${file.name}»: ${err.message || 'ошибка'}`);
                     }
                 }
-                saveShelf(shelf);
+                try{await saveShelf(shelf);}catch(err){console.error(err);alert('Не хватило места в хранилище браузера для книги. Освободите место и повторите загрузку.');}
                 renderShelf();
                 if (lastParsed) renderBook(lastParsed, 1);
                 e.target.value = '';
@@ -1004,8 +996,9 @@
                 if (name.endsWith('.pdf')) {
                     return await parsePdf(file);
                 }
-                // txt, md и прочее
-                return parseTxt(file.name, await file.text());
+                const ext=name.split('.').pop();
+                if(['txt','md','markdown','rtf','html','htm','csv','tsv','json','xml','log','srt','vtt'].includes(ext)){let text=await file.text();if(ext==='rtf')text=text.replace(/\\'[0-9a-f]{2}/gi,' ').replace(/\\[a-z]+-?\\d* ?/gi,' ').replace(/[{}]/g,' ').replace(/\\s+/g,' ').trim();else if(ext==='html'||ext==='htm'){const doc=new DOMParser().parseFromString(text,'text/html');doc.querySelectorAll('script,style,noscript').forEach(n=>n.remove());text=doc.body?.textContent||'';}return parseTxt(file.name,text);}
+                throw new Error('Формат не поддерживается: TXT, MD, RTF, HTML, CSV, JSON, XML, SRT, VTT, LOG, FB2, EPUB, DOCX, PDF.');
             }
 
             function splitIntoChapters(text, fallbackTitle) {
@@ -1395,13 +1388,14 @@
                 }
             });
 
-            // Навигация
-            $('#prevBtn').on('click', () => $('#flipbook').turn('previous'));
-            $('#nextBtn').on('click', () => $('#flipbook').turn('next'));
-            $(document).on('keydown', e => {
-                if (e.key === 'ArrowLeft') $('#flipbook').turn('previous');
-                if (e.key === 'ArrowRight') $('#flipbook').turn('next');
-            });
+            // Навигация: кнопки, ползунок, клавиатура и свайп.
+            $('#prevBtn').on('click',()=>$('#flipbook').turn('previous'));
+            $('#nextBtn').on('click',()=>$('#flipbook').turn('next'));
+            $('#pageSlider').on('input change',function(){const p=Number(this.value);if(p>0)$('#flipbook').turn('page',p);});
+            $(document).on('keydown',e=>{if($(e.target).is('input,textarea,select,button,[contenteditable="true"]'))return;if(e.key==='ArrowLeft')$('#flipbook').turn('previous');if(e.key==='ArrowRight')$('#flipbook').turn('next');});
+            let swipeStart=null;
+            $('#bookContainer').on('pointerdown',function(e){if($('#flipbook').hasClass('reader-fallback'))swipeStart={x:e.clientX,y:e.clientY};});
+            $('#bookContainer').on('pointerup pointercancel',function(e){if(!swipeStart||!$('#flipbook').hasClass('reader-fallback')){swipeStart=null;return;}const dx=e.clientX-swipeStart.x,dy=e.clientY-swipeStart.y;swipeStart=null;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.25)$('#flipbook').turn(dx<0?'next':'previous');});
 
 
             // --- Быстрое переключение тёмной темы ---
