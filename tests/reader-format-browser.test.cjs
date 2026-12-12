@@ -8,7 +8,7 @@ async function main() {
     const page = await browser.newPage();
     await page.setContent('<!doctype html><html><head></head><body></body></html>');
     await page.addScriptTag({ path: require.resolve('jszip/dist/jszip.min.js') });
-    for (const path of ['epub-fb2-processor.js', 'visual-document-processor.js']) {
+    for (const path of ['epub-fb2-processor.js', 'document-package-processor.js', 'visual-document-processor.js']) {
       await page.addScriptTag({ content: fs.readFileSync(path, 'utf8') });
     }
 
@@ -30,7 +30,19 @@ async function main() {
       const fb2 = new File(['<?xml version="1.0" encoding="UTF-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><book-title>Untouched title</book-title><author><first-name>Author</first-name></author></title-info></description><body><section><p>Hello FB2</p></section></body></FictionBook>'], 'sample.fb2', {type:'application/x-fictionbook+xml'});
       const translatedFb2 = await MirrorDocumentProcessor.translateFb2(fb2, async s => 'RU:' + s);
       const fb2Text = await translatedFb2.text();
-      return { xhtml, coverOut, names, fb2Text, mime: await out.file('mimetype').async('text') };
+      const fb2Zip = new JSZip();
+      fb2Zip.file('Book/book.fb2', await fb2.arrayBuffer());
+      fb2Zip.file('Book/cover.bin', new Uint8Array([9,8,7,6]));
+      const fb2ZipBlob = await fb2Zip.generateAsync({type:'blob'});
+      const fb2ZipFile = new File([fb2ZipBlob], 'book.fb2.zip', {type:'application/zip'});
+      const translatedFb2Zip = await MirrorPackageProcessor.translate(fb2ZipFile, async value => 'RU:' + value);
+      const fb2ZipOut = await JSZip.loadAsync(await translatedFb2Zip.blob.arrayBuffer());
+      const zippedBook = await fb2ZipOut.file('Book/book.fb2').async('text');
+      const zippedCover = Array.from(await fb2ZipOut.file('Book/cover.bin').async('uint8array'));
+      const rtfFile = new File(['{\\rtf1\\ansi\\ansicpg1252 Hello \\b bold\\b0 world}'], 'sample.rtf', {type:'application/rtf'});
+      const rtfResult = await MirrorPackageProcessor.translate(rtfFile, async value => 'RU:' + value);
+      const rtfText = await rtfResult.blob.text();
+      return { xhtml, coverOut, names, fb2Text, mime: await out.file('mimetype').async('text'), zippedBook, zippedCover, rtfText, rtfFilename:rtfResult.filename };
     });
     assert.match(bookResults.xhtml, /RU:Hello book/);
     assert.match(bookResults.xhtml, /RU:Second paragraph/);
@@ -39,6 +51,11 @@ async function main() {
     assert.equal(bookResults.mime, 'application/epub+zip');
     assert.match(bookResults.fb2Text, /RU:Hello FB2/);
     assert.match(bookResults.fb2Text, /Untouched title/);
+    assert.match(bookResults.zippedBook, /RU:Hello FB2/);
+    assert.deepEqual(bookResults.zippedCover, [9,8,7,6]);
+    assert.equal(bookResults.rtfFilename, 'sample.translated.rtf');
+    assert.match(bookResults.rtfText, /\\\\b/);
+    assert.match(bookResults.rtfText, /RU:/);
     
     const visualResults = await page.evaluate(async () => {
       window.Tesseract = {
