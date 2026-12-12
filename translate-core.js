@@ -13,6 +13,7 @@
 
   let selectedFileText = '';
   let selectedFile = null;
+  let selectedTranslatedFile = null;
   let ocrWorkerPromise = null;
 
   const $ = (id) => document.getElementById(id);
@@ -655,9 +656,9 @@
     }
 
     if ($('resultNote')) {
-      $('resultNote').textContent =
-        'Результат можно скопировать или скачать как TXT. ' +
-        'Для сложной вёрстки оригинала форматирование пока не сохраняется.';
+      $('resultNote').textContent = selectedTranslatedFile
+        ? 'Готовый файл собран в исходном формате. Обложки, изображения, стили и служебные части пакета сохранены; изменены только текстовые блоки.'
+        : 'Результат можно скопировать или скачать как TXT.';
     }
 
     $('resultWrap')?.classList.remove('hidden');
@@ -667,6 +668,7 @@
   function clearSelection() {
     selectedFile = null;
     selectedFileText = '';
+    selectedTranslatedFile = null;
 
     if ($('fileInput')) {
       $('fileInput').value = '';
@@ -722,7 +724,7 @@
 
         if (!text) return;
 
-        const blob = new Blob(
+        const blob = selectedTranslatedFile?.blob || new Blob(
           ['\uFEFF', text],
           { type: 'text/plain;charset=utf-8' }
         );
@@ -734,7 +736,7 @@
         a.href = url;
         const sourceName = selectedFile?.name || 'mirror-info-document';
         const baseName = sourceName.replace(/\.[^.]+$/, '');
-        a.download = baseName + '.translated.txt';
+        a.download = selectedTranslatedFile?.filename || (baseName + '.translated.txt');
 
         document.body.appendChild(a);
         a.click();
@@ -921,7 +923,20 @@
               'Подготавливаем перевод…'
             );
 
-            const result = await translateInParts(source);
+            let result;
+            selectedTranslatedFile = null;
+            if (selectedFile && window.MirrorPackageProcessor?.extensions.includes(extension(selectedFile))) {
+              await ensureJSZip();
+              progress(72, 'Сохраняем исходную структуру документа…');
+              selectedTranslatedFile = await window.MirrorPackageProcessor.translate(
+                selectedFile,
+                async chunk => translateInParts(chunk),
+                label => progress(72, label)
+              );
+              result = selectedTranslatedFile.translatedText || source;
+            } else {
+              result = await translateInParts(source);
+            }
 
             showResult(selectedFile, result);
 
