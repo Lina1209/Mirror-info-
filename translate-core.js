@@ -732,7 +732,9 @@
         const a = document.createElement('a');
 
         a.href = url;
-        a.download = 'mirror-info-translation.txt';
+        const sourceName = selectedFile?.name || 'mirror-info-document';
+        const baseName = sourceName.replace(/\.[^.]+$/, '');
+        a.download = baseName + '.translated.txt';
 
         document.body.appendChild(a);
         a.click();
