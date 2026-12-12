@@ -54,7 +54,7 @@ async function main() {
     assert.match(bookResults.zippedBook, /RU:Hello FB2/);
     assert.deepEqual(bookResults.zippedCover, [9,8,7,6]);
     assert.equal(bookResults.rtfFilename, 'sample.translated.rtf');
-    assert.match(bookResults.rtfText, /\\\\b/);
+    assert.match(bookResults.rtfText, /\\b/);
     assert.match(bookResults.rtfText, /RU:/);
     
     const visualResults = await page.evaluate(async () => {
