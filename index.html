@@ -76,7 +76,7 @@
                 <div class="mk-hero__intro">
                     <span class="mk-eyebrow"><span class="mk-eyebrow__line" aria-hidden="true"></span>Онлайн-перевод документов</span>
                     <h1 id="hero-title" class="mk-hero__title">Переведите текст из документа</h1>
-                    <p class="mk-hero__lead">Загрузите файл Word, PDF, EPUB, FB2, текстовый документ или фото страницы. Сервис извлечёт или распознает текст, подготовит его к переводу и покажет результат для просмотра, копирования и скачивания в TXT. Исходная вёрстка документа пока не сохраняется.</p>
+                    <p class="mk-hero__lead">Загрузите поддерживаемый документ или скан. Для поддерживаемых форматов сервис собирает переведённый файл с тем же расширением; сохранение исходного оформления зависит от типа документа. Для сканированных PDF создаётся постраничная версия, а редактируемые PDF пока не экспортируются.</p>
                 </div>
             </div>
         </section>
@@ -94,7 +94,7 @@
                         <div id="dropZone" class="mk-drop" role="button" tabindex="0" aria-label="Загрузить файл">
                             <span class="mk-drop__icon"><i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i></span>
                             <span class="mk-drop__title">Перетащите файл сюда или нажмите, чтобы выбрать</span>
-                            <span class="mk-drop__hint">Word (.docx), PDF, EPUB, FB2, RTF, TXT, а также фото и сканы — JPG, PNG, WEBP, GIF</span>
+                            <span class="mk-drop__hint">Word (.docx), Excel (.xlsx), PowerPoint (.pptx), EPUB, FB2, FB2.ZIP, RTF, TXT, PDF-сканы, JPG, PNG, WEBP</span>
                             <span class="mk-drop__limit">Загружайте документы, книги, фотографии и сканы для распознавания и перевода</span>
                         </div>
                         <input type="file" id="fileInput" class="hidden" accept=".txt,.rtf,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.srt,.vtt,.log,.ini,.yml,.yaml,.docx,.docm,.xlsx,.xlsm,.pptx,.pptm,.odt,.ods,.odp,.epub,.fb2,.fb2.zip,.pdf,image/*">
@@ -238,7 +238,7 @@
                                 <div class="flex flex-wrap gap-2">
                                     <button type="button" id="viewBtn" class="mk-btn mk-btn--ghost mk-btn--sm"><i class="fa-regular fa-eye"></i> Просмотр</button>
                                     <button type="button" id="copyBtn" class="mk-btn mk-btn--ghost mk-btn--sm"><i class="fa-regular fa-copy"></i> Копировать</button>
-                                    <button type="button" id="downloadBtn" class="mk-btn mk-btn--primary mk-btn--sm"><i class="fa-solid fa-download"></i> Скачать перевод (.txt)</button>
+                                    <button type="button" id="downloadBtn" class="mk-btn mk-btn--primary mk-btn--sm"><i class="fa-solid fa-download"></i> Скачать переведённый файл</button>
                                 </div>
                             </div>
                             <div id="resultPane" class="mk-pane mt-4"><div id="resultText" class="mk-pane__text"></div></div>
