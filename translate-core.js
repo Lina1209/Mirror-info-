@@ -971,7 +971,19 @@
               progress(72, 'Сохраняем исходную структуру документа…');
               selectedTranslatedFile = await window.MirrorPackageProcessor.translate(
                 selectedFile,
-                async chunk => translateInParts(chunk),
+                async chunk => {
+                  if (!Array.isArray(chunk)) return translateInParts(chunk);
+                  const output = [];
+                  for (let i = 0; i < chunk.length; i += 6) {
+                    const group = chunk.slice(i, i + 6);
+                    const joined = group.join('\n');
+                    const translated = await translateInParts(joined);
+                    const lines = translated.split(/\r?\n/);
+                    if (lines.length === group.length) output.push(...lines);
+                    else for (const item of group) output.push(await translateInParts(item));
+                  }
+                  return output;
+                },
                 label => progress(72, label)
               );
               result = selectedTranslatedFile.translatedText || source;
