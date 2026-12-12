@@ -5,14 +5,33 @@ document.addEventListener('DOMContentLoaded', () => {
   const message = document.getElementById('adminMessage');
   const refreshButton = document.getElementById('refreshOrders');
   const statuses = ['Новая', 'В работе', 'Выполнена', 'Отменена'];
+  const cloudAdmin = 'https://mirror-info.pages.dev/admin.html';
   if (!container) return;
 
   function showMessage(text, isError = false) {
     if (!message) return;
-    message.textContent = text;
+    message.textContent = '';
     message.classList.remove('hidden');
     message.classList.toggle('mk-alert', isError);
     message.classList.toggle('mk-success', !isError);
+    message.append(document.createTextNode(text));
+  }
+
+  function showMissingApi() {
+    container.replaceChildren();
+    if (!message) return;
+    message.textContent = '';
+    message.classList.remove('hidden');
+    message.classList.add('mk-alert');
+    message.classList.remove('mk-success');
+    message.append(
+      document.createTextNode('На этом адресе нет сервера заявок. Панель работает на Cloudflare: ')
+    );
+    const link = document.createElement('a');
+    link.href = cloudAdmin;
+    link.className = 'underline';
+    link.textContent = cloudAdmin;
+    message.append(link);
   }
 
   function addText(parent, tag, label, value) {
@@ -97,7 +116,20 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function request(url, options = {}) {
-    const response = await fetch(url, { ...options, headers: { Accept: 'application/json', ...options.headers } });
+    const response = await fetch(url, {
+      ...options,
+      credentials: 'include',
+      redirect: 'manual',
+      headers: { Accept: 'application/json', ...options.headers }
+    });
+    if (response.type === 'opaqueredirect' || response.status === 302 || response.status === 401) {
+      throw new Error('Сессия Cloudflare Access истекла. Обновите страницу и войдите снова.');
+    }
+    if (response.status === 404) {
+      const missing = new Error('missing-api');
+      missing.code = 'missing-api';
+      throw missing;
+    }
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || `Ошибка сервера (${response.status}).`);
     return data;
@@ -106,10 +138,18 @@ document.addEventListener('DOMContentLoaded', () => {
   async function loadOrders() {
     container.textContent = 'Загружаем заявки…';
     if (message) message.classList.add('hidden');
+    if (location.hostname.endsWith('github.io')) {
+      showMissingApi();
+      return;
+    }
     try {
       const result = await request('/api/admin/orders');
       renderOrders(result.orders || []);
     } catch (error) {
+      if (error && error.code === 'missing-api') {
+        showMissingApi();
+        return;
+      }
       container.replaceChildren();
       showMessage(error.message || 'Не удалось загрузить заявки.', true);
     }
