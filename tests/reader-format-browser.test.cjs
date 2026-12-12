@@ -1,0 +1,97 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { chromium } = require('playwright');
+
+async function main() {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent('<!doctype html><html><head></head><body></body></html>');
+    await page.addScriptTag({ path: require.resolve('jszip/dist/jszip.min.js') });
+    for (const path of ['epub-fb2-processor.js', 'visual-document-processor.js']) {
+      await page.addScriptTag({ content: fs.readFileSync(path, 'utf8') });
+    }
+
+    const bookResults = await page.evaluate(async () => {
+      const zip = new JSZip();
+      zip.file('mimetype', 'application/epub+zip', { compression: 'STORE' });
+      zip.file('META-INF/container.xml', '<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
+      zip.file('OEBPS/content.opf', '<package xmlns="http://www.idpf.org/2007/opf"><manifest><item id="c" href="chapter.xhtml" media-type="application/xhtml+xml"/><item id="cover" href="cover.png" media-type="image/png"/></manifest><spine><itemref idref="c"/></spine></package>');
+      zip.file('OEBPS/chapter.xhtml', '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Hello book</p><p>Second paragraph</p></body></html>');
+      const cover = new Uint8Array([1,2,3,4,255]);
+      zip.file('OEBPS/cover.png', cover);
+      const epubBlob = await zip.generateAsync({type:'blob'});
+      const epub = new File([epubBlob], 'sample.epub', {type:'application/epub+zip'});
+      const translated = await MirrorDocumentProcessor.translateEpub(epub, async s => 'RU:' + s);
+      const out = await JSZip.loadAsync(await translated.arrayBuffer());
+      const xhtml = await out.file('OEBPS/chapter.xhtml').async('text');
+      const coverOut = Array.from(await out.file('OEBPS/cover.png').async('uint8array'));
+      const names = Object.keys(out.files);
+      const fb2 = new File(['<?xml version="1.0" encoding="UTF-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><book-title>Untouched title</book-title><author><first-name>Author</first-name></author></title-info></description><body><section><p>Hello FB2</p></section></body></FictionBook>'], 'sample.fb2', {type:'application/x-fictionbook+xml'});
+      const translatedFb2 = await MirrorDocumentProcessor.translateFb2(fb2, async s => 'RU:' + s);
+      const fb2Text = await translatedFb2.text();
+      return { xhtml, coverOut, names, fb2Text, mime: await out.file('mimetype').async('text') };
+    });
+    assert.match(bookResults.xhtml, /RU:Hello book/);
+    assert.match(bookResults.xhtml, /RU:Second paragraph/);
+    assert.deepEqual(bookResults.coverOut, [1,2,3,4,255]);
+    assert.equal(bookResults.names[0], 'mimetype');
+    assert.equal(bookResults.mime, 'application/epub+zip');
+    assert.match(bookResults.fb2Text, /RU:Hello FB2/);
+    assert.match(bookResults.fb2Text, /Untouched title/);
+    
+    const visualResults = await page.evaluate(async () => {
+      window.Tesseract = {
+        async createWorker() {
+          return { async recognize() {
+            return { data: { lines: [{ text: 'Hello scan', confidence: 95, bbox: {x0:10,y0:12,x1:85,y1:30} }] } };
+          } };
+        }
+      };
+      const canvas = document.createElement('canvas');
+      canvas.width = 120; canvas.height = 48;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0,0,120,48);
+      const png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      const file = new File([png], 'scan.png', {type:'image/png'});
+      const result = await MirrorVisualProcessor.translate(file, async s => 'Привет скан', () => {});
+      const bitmap = await createImageBitmap(result.blob);
+      const info = { width: bitmap.width, height: bitmap.height, filename: result.filename, changed: result.changed };
+      bitmap.close();
+      return info;
+    });
+    assert.deepEqual(visualResults, { width:120, height:48, filename:'scan.translated.png', changed:1 });
+
+    const pdfResults = await page.evaluate(async () => {
+      window.pdfjsLib = {
+        GlobalWorkerOptions: {},
+        getDocument() {
+          return { promise: Promise.resolve({ numPages: 2, async getPage() {
+            return {
+              getViewport({scale}) { return {width: 100*scale, height: 140*scale}; },
+              async getTextContent() { return {items:[]}; },
+              async render({canvasContext}) { canvasContext.fillStyle='#fff'; canvasContext.fillRect(0,0,canvasContext.canvas.width,canvasContext.canvas.height); return {promise:Promise.resolve()}; },
+              cleanup() {}
+            };
+          } }) };
+        }
+      };
+      window.jspdf = { jsPDF: class {
+        constructor() { this.pages=1; }
+        addImage() {}
+        addPage() { this.pages++; }
+        output() { window.__pdfPageCount=this.pages; return new Blob(['mock-pdf'], {type:'application/pdf'}); }
+      }};
+      const pdf = new File([new Uint8Array([1,2,3])], 'scan.pdf', {type:'application/pdf'});
+      const result = await MirrorVisualProcessor.translate(pdf, async () => [], () => {});
+      return { filename: result.filename, changed: result.changed, pages: window.__pdfPageCount, type: result.blob.type };
+    });
+    assert.deepEqual(pdfResults, { filename:'scan.translated.pdf', changed:2, pages:2, type:'application/pdf' });
+    console.log('EPUB/FB2 browser translation + cover preservation: PASS');
+    console.log('Image OCR/reconstruction pipeline (stubbed OCR): PASS');
+    console.log('Scanned-PDF page reconstruction pipeline (stubbed PDF/OCR): PASS');
+  } finally {
+    await browser.close();
+  }
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });
