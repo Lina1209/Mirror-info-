@@ -118,9 +118,26 @@ async function main() {
       const pdfResult = await MirrorVisualProcessor.translate(pdfFile, async () => 'ПРИВЕТ СТРАНИЦА', () => {});
       if (!pdfResult.translatedText.trim()) throw new Error('Real OCR did not return recognized PDF text');
       const outputPdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(await pdfResult.blob.arrayBuffer()) }).promise;
+      const outputBitmap = await createImageBitmap(imageResult.blob);
+      const outputCanvas = document.createElement('canvas');
+      outputCanvas.width = outputBitmap.width;
+      outputCanvas.height = outputBitmap.height;
+      const outputContext = outputCanvas.getContext('2d');
+      outputContext.drawImage(outputBitmap, 0, 0);
+      const originalPixels = c.getImageData(0, 0, source.width, source.height).data;
+      const translatedPixels = outputContext.getImageData(0, 0, outputCanvas.width, outputCanvas.height).data;
+      let changedPixels = 0;
+      for (let i = 0; i < originalPixels.length; i += 4) {
+        if (Math.abs(originalPixels[i] - translatedPixels[i]) +
+            Math.abs(originalPixels[i + 1] - translatedPixels[i + 1]) +
+            Math.abs(originalPixels[i + 2] - translatedPixels[i + 2]) > 45) changedPixels++;
+      }
+      outputBitmap.close();
+      if (changedPixels < 100) throw new Error('Translated image pixels were not visibly reconstructed');
       return {
         imageText: imageResult.translatedText,
-        imageSize: [ (await createImageBitmap(imageResult.blob)).width, source.height ],
+        imageSize: [outputCanvas.width, outputCanvas.height],
+        imageChangedPixels: changedPixels,
         pdfText: pdfResult.translatedText,
         pdfPages: outputPdf.numPages,
         pdfFilename: pdfResult.filename
