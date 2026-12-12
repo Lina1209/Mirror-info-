@@ -62,6 +62,40 @@ async function main() {
     });
     assert.deepEqual(visualResults, { width:120, height:48, filename:'scan.translated.png', changed:1 });
 
+    const backgroundSafety = await page.evaluate(async () => {
+      window.Tesseract = {
+        async createWorker() {
+          return { async recognize() {
+            return { data: { lines: [{ text:'Text over photo', confidence:96, bbox:{x0:35,y0:30,x1:180,y1:65} }] } };
+          } };
+        }
+      };
+      const canvas = document.createElement('canvas');
+      canvas.width = 240; canvas.height = 100;
+      const ctx = canvas.getContext('2d');
+      const gradient = ctx.createLinearGradient(0, 0, 240, 100);
+      gradient.addColorStop(0, '#163b72');
+      gradient.addColorStop(.5, '#e7b35b');
+      gradient.addColorStop(1, '#276342');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 240, 100);
+      const before = ctx.getImageData(0, 0, 240, 100).data;
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      const file = new File([blob], 'photo-background.png', {type:'image/png'});
+      let error = '';
+      try {
+        await MirrorVisualProcessor.translate(file, async () => 'Переведённый текст', () => {});
+      } catch (e) {
+        error = e.message;
+      }
+      const after = ctx.getImageData(0, 0, 240, 100).data;
+      let changedPixels = 0;
+      for (let i = 0; i < before.length; i++) if (before[i] !== after[i]) changedPixels++;
+      return { error, changedPixels };
+    });
+    assert.match(backgroundSafety.error, /неоднородного изображения|рисунка/i);
+    assert.equal(backgroundSafety.changedPixels, 0);
+
     const pdfResults = await page.evaluate(async () => {
       window.pdfjsLib = {
         GlobalWorkerOptions: {},
