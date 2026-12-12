@@ -22,6 +22,7 @@ jobs:
           node --check translate-core.js
           node --check document-package-processor.js
           node --check epub-fb2-processor.js
+          node --check visual-document-processor.js
       - name: Check reader inline JavaScript
         run: |
           node <<'NODE'
