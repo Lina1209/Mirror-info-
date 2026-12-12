@@ -18,7 +18,10 @@ jobs:
         with:
           node-version: 22
       - name: Check translator JavaScript
-        run: node --check translate-core.js
+        run: |
+          node --check translate-core.js
+          node --check document-package-processor.js
+          node --check epub-fb2-processor.js
       - name: Check reader inline JavaScript
         run: |
           node <<'NODE'
