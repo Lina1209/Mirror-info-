@@ -36,7 +36,7 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('book.html', 'utf8');
-          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)].map(match => match[1]);
+          const scripts = html.split('<script>').slice(1).map(part => part.split('</script>')[0]);
           const reader = scripts.find(source => source.includes('function renderBook'));
           if (!reader) throw new Error('Reader inline script was not found');
           new Function(reader);
