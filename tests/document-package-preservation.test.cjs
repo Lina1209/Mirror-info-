@@ -72,7 +72,7 @@ async function run() {
   const rtfResult = await processor.translate(rtfFile, async value => value === ' Hello' ? ' Привет' : value);
   const rtfOut = Buffer.from(await rtfResult.blob.arrayBuffer());
   assert.equal(rtfOut.includes(0xe9), true, 'Untouched Windows-1252 metadata bytes must remain byte-identical');
-  assert.match(rtfOut.toString('ascii'), /\\\\u\d+\?/u, 'Translated non-ASCII text must be emitted as RTF Unicode escapes');
+  assert.ok(rtfOut.toString('ascii').includes('\\u1055?'), 'Translated Cyrillic must be emitted as an RTF Unicode escape');
   assert.equal(rtfResult.filename, 'sample.translated.rtf');
 
   console.log('DOCX/XLSX package-preservation tests: PASS');
