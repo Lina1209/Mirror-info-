@@ -59,6 +59,12 @@ async function run() {
   assert.equal(await xlsxOut.file('xl/worksheets/sheet1.xml').async('string'), sheet);
   assert.deepEqual(Buffer.from(await xlsxOut.file('xl/media/image1.png').async('uint8array')), cover);
 
+  await assert.rejects(
+    () => processor.translate(docFile, async () => ''),
+    /пустой фрагмент/i,
+    'An empty translation must stop export instead of preserving source text silently',
+  );
+
   console.log('DOCX/XLSX package-preservation tests: PASS');
 }
 
