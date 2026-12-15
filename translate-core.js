@@ -14,6 +14,7 @@
   let selectedFileText = '';
   let selectedFile = null;
   let selectedTranslatedFile = null;
+  let selectionVersion = 0;
   let ocrWorkerPromise = null;
 
   const $ = (id) => document.getElementById(id);
@@ -707,6 +708,7 @@
 
   // Очистка выбранного файла
   function clearSelection() {
+    selectionVersion++;
     selectedFile = null;
     selectedFileText = '';
     selectedTranslatedFile = null;
@@ -816,6 +818,7 @@
       async function chooseFile(file, isPhoto = false) {
         if (!file) return;
 
+        const currentSelection = ++selectionVersion;
         clearError();
         selectedTranslatedFile = null;
         selectedFile = file;
@@ -837,7 +840,10 @@
         progress(3, 'Проверяем файл…');
 
         try {
-          selectedFileText = await extractFile(file);
+          const extractedText = await extractFile(file);
+          // Если пользователь уже выбрал другой файл, старое чтение игнорируем.
+          if (currentSelection !== selectionVersion) return;
+          selectedFileText = extractedText;
 
           if (!selectedFileText.trim()) {
             throw new Error(
@@ -859,6 +865,7 @@
           setTimeout(hideProgress, 900);
 
         } catch (error) {
+          if (currentSelection !== selectionVersion) return;
           hideProgress();
 
           // Непрочитанный файл нельзя отправлять на перевод со старым текстом.
