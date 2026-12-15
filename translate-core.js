@@ -719,6 +719,15 @@
       $('galleryInput').value = '';
     }
 
+    if ($('textInput')) {
+      $('textInput').value = '';
+    }
+
+    $('resultWrap')?.classList.add('hidden');
+    if ($('resultText')) $('resultText').textContent = '';
+    if ($('resultMeta')) $('resultMeta').textContent = '';
+    if ($('resultNote')) $('resultNote').textContent = '';
+
     $('fileChip')?.classList.add('is-hidden');
 
     if ($('fileChipName')) {
@@ -808,9 +817,16 @@
         if (!file) return;
 
         clearError();
-
+        selectedTranslatedFile = null;
         selectedFile = file;
         selectedFileText = '';
+
+        // Не оставляем текст и результат предыдущего файла при выборе нового.
+        if (textInput) textInput.value = '';
+        $('resultWrap')?.classList.add('hidden');
+        if ($('resultText')) $('resultText').textContent = '';
+        if ($('resultMeta')) $('resultMeta').textContent = '';
+        if ($('resultNote')) $('resultNote').textContent = '';
 
         updateFileChip(file);
 
@@ -844,6 +860,13 @@
 
         } catch (error) {
           hideProgress();
+
+          // Непрочитанный файл нельзя отправлять на перевод со старым текстом.
+          selectedFile = null;
+          selectedFileText = '';
+          selectedTranslatedFile = null;
+          if (textInput) textInput.value = '';
+          $('fileChip')?.classList.add('is-hidden');
 
           showError(
             error.message || 'Не удалось прочитать файл.'
