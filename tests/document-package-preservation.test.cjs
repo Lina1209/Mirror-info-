@@ -65,7 +65,7 @@ async function run() {
     'An empty translation must stop export instead of preserving source text silently',
   );
 
-  const rtfPrefix = Buffer.from('{\\\\rtf1\\\\ansi{\\\\info{\\\\title Caf', 'ascii');
+  const rtfPrefix = Buffer.from('{\\rtf1\\ansi{\\info{\\title Caf', 'ascii');
   const rtfSuffix = Buffer.from('}} Hello}', 'ascii');
   const rtfBytes = Buffer.concat([rtfPrefix, Buffer.from([0xe9]), rtfSuffix]);
   const rtfFile = new File([rtfBytes], 'sample.rtf');
