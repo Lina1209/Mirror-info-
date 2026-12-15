@@ -174,7 +174,7 @@ async function main() {
         output() { window.__pdfPageCount=this.pages; return new Blob(['mock-pdf'], {type:'application/pdf'}); }
       }};
       const pdf = new File([new Uint8Array([1,2,3])], 'scan.pdf', {type:'application/pdf'});
-      const result = await MirrorVisualProcessor.translate(pdf, async () => [], () => {});
+      const result = await MirrorVisualProcessor.translate(pdf, async () => 'Перевод страницы', () => {});
       return { filename: result.filename, changed: result.changed, pages: window.__pdfPageCount, type: result.blob.type };
     });
     assert.deepEqual(pdfResults, { filename:'scan.translated.pdf', changed:2, pages:2, type:'application/pdf' });
