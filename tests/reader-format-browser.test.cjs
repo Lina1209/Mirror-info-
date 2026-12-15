@@ -87,6 +87,38 @@ async function main() {
     });
     assert.deepEqual(visualResults, { width:120, height:48, filename:'scan.translated.png', changed:1 });
 
+    const visualEmptyPage = await browser.newPage();
+    await visualEmptyPage.setContent('<!doctype html><html><head></head><body></body></html>');
+    await visualEmptyPage.addScriptTag({ content: fs.readFileSync('visual-document-processor.js', 'utf8') });
+    const visualEmptyResults = await visualEmptyPage.evaluate(async () => {
+      window.Tesseract = {
+        async createWorker() {
+          return { async recognize() {
+            return { data: { lines: [{ text:'Original scan text', confidence:96, bbox:{x0:10,y0:10,x1:100,y1:30} }] } };
+          } };
+        }
+      };
+      const canvas = document.createElement('canvas');
+      canvas.width = 140; canvas.height = 50;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0,0,140,50);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      const file = new File([blob], 'empty-response.png', {type:'image/png'});
+      const outcomes = [];
+      for (const response of [() => [''], () => ['  '], () => [null], () => []]) {
+        try {
+          await MirrorVisualProcessor.translate(file, async () => response(), () => {});
+          outcomes.push('exported');
+        } catch (error) {
+          outcomes.push(error.message);
+        }
+      }
+      return outcomes;
+    });
+    assert.equal(visualEmptyResults.length, 4);
+    for (const outcome of visualEmptyResults) assert.match(outcome, /пустой или некорректный фрагмент/i);
+    await visualEmptyPage.close();
+
     const backgroundSafety = await page.evaluate(async () => {
       window.Tesseract = {
         async createWorker() {
