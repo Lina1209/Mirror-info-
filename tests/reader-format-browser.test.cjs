@@ -30,6 +30,12 @@ async function main() {
       const fb2 = new File(['<?xml version="1.0" encoding="UTF-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><book-title>Untouched title</book-title><author><first-name>Author</first-name></author></title-info></description><body><section><p>Hello FB2</p></section></body></FictionBook>'], 'sample.fb2', {type:'application/x-fictionbook+xml'});
       const translatedFb2 = await MirrorDocumentProcessor.translateFb2(fb2, async s => 'RU:' + s);
       const fb2Text = await translatedFb2.text();
+      let epubEmptyRejected = false;
+      try { await MirrorDocumentProcessor.translateEpub(epub, async () => ''); }
+      catch (error) { epubEmptyRejected = /пустой фрагмент/i.test(error.message); }
+      let fb2EmptyRejected = false;
+      try { await MirrorDocumentProcessor.translateFb2(fb2, async () => ''); }
+      catch (error) { fb2EmptyRejected = /пустой фрагмент/i.test(error.message); }
       const fb2Zip = new JSZip();
       fb2Zip.file('Book/book.fb2', await fb2.arrayBuffer());
       fb2Zip.file('Book/cover.bin', new Uint8Array([9,8,7,6]));
@@ -42,7 +48,7 @@ async function main() {
       const rtfFile = new File(['{\\rtf1\\ansi\\ansicpg1252 Hello \\b bold\\b0 world}'], 'sample.rtf', {type:'application/rtf'});
       const rtfResult = await MirrorPackageProcessor.translate(rtfFile, async value => 'RU:' + value);
       const rtfText = await rtfResult.blob.text();
-      return { xhtml, coverOut, names, fb2Text, mime: await out.file('mimetype').async('text'), zippedBook, zippedCover, rtfText, rtfFilename:rtfResult.filename };
+      return { xhtml, coverOut, names, fb2Text, epubEmptyRejected, fb2EmptyRejected, mime: await out.file('mimetype').async('text'), zippedBook, zippedCover, rtfText, rtfFilename:rtfResult.filename };
     });
     assert.match(bookResults.xhtml, /RU:Hello book/);
     assert.match(bookResults.xhtml, /RU:Second paragraph/);
@@ -52,6 +58,8 @@ async function main() {
     assert.match(bookResults.fb2Text, /RU:Hello FB2/);
     assert.match(bookResults.fb2Text, /Untouched title/);
     assert.match(bookResults.zippedBook, /RU:Hello FB2/);
+    assert.equal(bookResults.epubEmptyRejected, true, 'EPUB export must reject empty translation fragments');
+    assert.equal(bookResults.fb2EmptyRejected, true, 'FB2 export must reject empty translation fragments');
     assert.deepEqual(bookResults.zippedCover, [9,8,7,6]);
     assert.equal(bookResults.rtfFilename, 'sample.translated.rtf');
     assert.match(bookResults.rtfText, /\\b/);

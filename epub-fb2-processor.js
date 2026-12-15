@@ -78,7 +78,9 @@
       const core = original.slice(leading.length, original.length - trailing.length);
       if (!core || !/\p{L}/u.test(core)) continue;
       const translated = await translateText(core);
-      if (typeof translated !== 'string' || !translated.trim()) continue;
+      if (typeof translated !== 'string' || !translated.trim()) {
+        throw new Error('Переводчик вернул пустой фрагмент в ' + label + '. Экспорт EPUB/FB2 остановлен, чтобы не выдавать неполную книгу за готовую.');
+      }
       const value = leading + translated.trim() + trailing;
       const parts = distribute(nodes.map(node => node.nodeValue || ''), value);
       nodes.forEach((node, index) => { node.nodeValue = parts[index] ?? ''; });
@@ -187,10 +189,11 @@
       const core = original.slice(leading.length, original.length - trailing.length);
       if (!core || !/\p{L}/u.test(core)) continue;
       const translated = await translateText(core);
-      if (typeof translated === 'string' && translated.trim()) {
-        const parts = distribute(nodes.map(node => node.nodeValue || ''), leading + translated.trim() + trailing);
-        nodes.forEach((node, index) => { node.nodeValue = parts[index] ?? ''; });
+      if (typeof translated !== 'string' || !translated.trim()) {
+        throw new Error('Переводчик вернул пустой фрагмент в FB2. Экспорт остановлен, чтобы не выдавать неполную книгу за готовую.');
       }
+      const parts = distribute(nodes.map(node => node.nodeValue || ''), leading + translated.trim() + trailing);
+      nodes.forEach((node, index) => { node.nodeValue = parts[index] ?? ''; });
       done++;
       if (onProgress && done % 30 === 0) onProgress(done, groups.length);
     }
