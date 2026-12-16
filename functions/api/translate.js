@@ -15,6 +15,10 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: false, error: 'Некорректный запрос.' }, 400);
   }
 
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return json({ ok: false, error: 'Некорректный запрос.' }, 400);
+  }
+
   const text = typeof input.text === 'string' ? input.text : '';
   const source = String(input.source || 'auto');
   const target = String(input.target || 'ru');
