@@ -33,7 +33,7 @@ async function main() {
         <span id="accOrdersCount"></span>
         <button id="clearHistoryBtn" class="hidden">Очистить</button>
         <div id="ordersList"></div>
-        <script>${accountScript.replace(/<\\/script/gi, '<\\/script')}</script>
+        <script>${accountScript}</script>
       </body></html>`
     }));
     await page.goto('https://mirror.test/account');
