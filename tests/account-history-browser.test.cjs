@@ -14,6 +14,7 @@ async function main() {
   try {
     const page = await browser.newPage();
     await page.addInitScript(() => {
+      if (location.pathname !== '/account') return;
       localStorage.setItem('mirror_translator_orders', JSON.stringify([{
         id: 'request-1',
         status: 'Новая',
@@ -66,7 +67,7 @@ async function main() {
         <div id="orderStatus" class="hidden"><span></span></div>
         <div id="orderSuccess" class="hidden"><span id="orderSuccessText"></span></div>
         <div id="orderEstimate">700 ₽</div>
-        <script src="data:text/javascript,${encodeURIComponent(orderJs)}"></script>
+        <script>${orderJs}</script>
       </body></html>`
     }));
     await page.addInitScript(() => {
