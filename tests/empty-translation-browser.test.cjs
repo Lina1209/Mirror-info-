@@ -8,17 +8,6 @@ async function main() {
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
-    await page.addInitScript(() => {
-      const nativeSetTimeout = window.setTimeout.bind(window);
-      window.setTimeout = (callback, _delay, ...args) => nativeSetTimeout(callback, 0, ...args);
-      window.AppAPI = {
-        calls: 0,
-        async translate() {
-          this.calls++;
-          return '   ';
-        }
-      };
-    });
     await page.setContent(`<!doctype html><html><head></head><body>
       <textarea id="textInput">A sentence to translate.</textarea>
       <select id="srcLang"><option value="auto" selected>Auto</option></select>
@@ -32,6 +21,17 @@ async function main() {
         <span id="resultText"></span><span id="resultMeta"></span><span id="resultNote"></span>
       </div>
     </body></html>`);
+    await page.evaluate(() => {
+      const nativeSetTimeout = window.setTimeout.bind(window);
+      window.setTimeout = (callback, _delay, ...args) => nativeSetTimeout(callback, 0, ...args);
+      window.AppAPI = {
+        calls: 0,
+        async translate() {
+          this.calls++;
+          return '   ';
+        }
+      };
+    });
     await page.addScriptTag({ content: core });
     await page.evaluate(() => document.dispatchEvent(new Event('DOMContentLoaded', { bubbles: true })));
     await page.locator('#translateBtn').click();
