@@ -7,9 +7,7 @@ globalThis.crypto = webcrypto;
 
 const root = path.resolve(__dirname, '..');
 const helperSource = fs.readFileSync(path.join(root, 'functions/_lib/access.js'), 'utf8');
-const { verifyCloudflareAccess } = await import(
-  `data:text/javascript;base64,${Buffer.from(helperSource).toString('base64')}`
-);
+let verifyCloudflareAccess;
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = publicKey.export({ format: 'jwk' });
@@ -43,6 +41,10 @@ function request(token) {
 }
 
 async function main() {
+  ({ verifyCloudflareAccess } = await import(
+    `data:text/javascript;base64,${Buffer.from(helperSource).toString('base64')}`
+  ));
+
   assert.equal(
     await verifyCloudflareAccess(request(null), { CF_ACCESS_TEAM: team, CF_ACCESS_AUD: audience }),
     'access_token_missing',
