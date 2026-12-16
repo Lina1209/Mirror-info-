@@ -21,6 +21,8 @@ jobs:
         run: |
           node --check translate-core.js
           node --input-type=module --check < functions/api/translate.js
+          node --input-type=module --check < functions/api/pricing.js
+          node --input-type=module --check < functions/api/admin/pricing.js
           node --check tests/translation-provider.test.cjs
           node --check tests/empty-translation-browser.test.cjs
           node --check document-counter.js
@@ -33,7 +35,13 @@ jobs:
           node --check tests/cloudflare-access.test.cjs
           node --input-type=module --check < functions/_lib/access.js
           node --input-type=module --check < functions/api/admin/orders.js
+          node --input-type=module --check < functions/_lib/pricing.js
+          node --check calculator.js
+          node --check admin.js
+          node --check tests/pricing-config.test.cjs
           node --input-type=module --check < functions/api/admin/telegram-chat-id.js
+      - name: Test owner-managed pricing configuration
+        run: node tests/pricing-config.test.cjs
       - name: Test Cloudflare Access JWT verification
         run: node tests/cloudflare-access.test.cjs
       - name: Install browser test dependencies
