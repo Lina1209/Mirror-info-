@@ -100,8 +100,8 @@ async function main() {
 
     await page.locator('#clearBtn').click();
     await page.waitForFunction(() => document.querySelector('#documentStats').classList.contains('hidden'));
-    assert.equal(await page.locator('#calcChars').inputValue(), '57',
-      'Clearing selected document hides statistics; it does not silently erase a manually configured calculator value');
+    assert.equal(await page.locator('#calcChars').inputValue(), '',
+      'Clearing the selected document must also clear its stale character count from the calculator');
 
     process.stdout.write('Document statistics and calculator bridge tests: OK\\n');
   } finally {
