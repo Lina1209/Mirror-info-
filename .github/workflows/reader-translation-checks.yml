@@ -20,6 +20,7 @@ jobs:
       - name: Check translator JavaScript
         run: |
           node --check translate-core.js
+          node --check tests/empty-translation-browser.test.cjs
           node --check document-counter.js
           node --check tests/document-stats-browser.test.cjs
           node --check document-package-processor.js
@@ -41,6 +42,8 @@ jobs:
         run: node tests/account-history-browser.test.cjs
       - name: Test document statistics and calculator integration
         run: node tests/document-stats-browser.test.cjs
+      - name: Test empty translation response handling
+        run: node tests/empty-translation-browser.test.cjs
       - name: Test DOCX and XLSX package preservation
         run: node tests/document-package-preservation.test.cjs
       - name: Test EPUB, FB2, image and scanned-PDF pipelines
