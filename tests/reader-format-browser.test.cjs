@@ -2,6 +2,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { chromium } = require('playwright');
 
+const readerHtml = fs.readFileSync('book.html', 'utf8');
+assert.match(
+  readerHtml,
+  /\$flipbook\.hasClass\('reader-fallback'\)[\s\S]*?children\(\)\.eq\(currentPageNum - 1\)/,
+  'Reader speech must read the active physical page when Turn.js fallback is active'
+);
+
 async function main() {
   const browser = await chromium.launch({ headless: true });
   try {
