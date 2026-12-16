@@ -65,6 +65,16 @@ async function run() {
     'An empty translation must stop export instead of preserving source text silently',
   );
 
+  const rtfPrefix = Buffer.from('{\\rtf1\\ansi{\\info{\\title Caf', 'ascii');
+  const rtfSuffix = Buffer.from('}} Hello}', 'ascii');
+  const rtfBytes = Buffer.concat([rtfPrefix, Buffer.from([0xe9]), rtfSuffix]);
+  const rtfFile = new File([rtfBytes], 'sample.rtf');
+  const rtfResult = await processor.translate(rtfFile, async value => value === ' Hello' ? ' Привет' : value);
+  const rtfOut = Buffer.from(await rtfResult.blob.arrayBuffer());
+  assert.equal(rtfOut.includes(0xe9), true, 'Untouched Windows-1252 metadata bytes must remain byte-identical');
+  assert.ok(rtfOut.toString('ascii').includes('\\u1055?'), 'Translated Cyrillic must be emitted as an RTF Unicode escape');
+  assert.equal(rtfResult.filename, 'sample.translated.rtf');
+
   console.log('DOCX/XLSX package-preservation tests: PASS');
 }
 
