@@ -16,6 +16,21 @@
   let selectedTranslatedFile = null;
   let selectionVersion = 0;
   let ocrWorkerPromise = null;
+  const extractedFileDetails = new WeakMap();
+
+  function dispatchDocumentCleared() {
+    window.dispatchEvent(new CustomEvent('mirror-info:document-cleared'));
+  }
+
+  function dispatchDocumentLoaded(file, text) {
+    window.dispatchEvent(new CustomEvent('mirror-info:document-loaded', {
+      detail: {
+        text,
+        fileName: file.name,
+        ...(extractedFileDetails.get(file) || {})
+      }
+    }));
+  }
 
   const $ = (id) => document.getElementById(id);
 
@@ -439,6 +454,7 @@
     }).promise;
 
     const pages = [];
+    extractedFileDetails.set(file, { physicalPages: pdf.numPages });
 
     for (
       let pageNo = 1;
@@ -719,6 +735,7 @@
     selectedFile = null;
     selectedFileText = '';
     selectedTranslatedFile = null;
+    dispatchDocumentCleared();
 
     if ($('fileInput')) {
       $('fileInput').value = '';
@@ -833,6 +850,7 @@
 
         // Не оставляем текст и результат предыдущего файла при выборе нового.
         if (textInput) textInput.value = '';
+        dispatchDocumentCleared();
         $('resultWrap')?.classList.add('hidden');
         if ($('resultText')) $('resultText').textContent = '';
         if ($('resultMeta')) $('resultMeta').textContent = '';
@@ -864,6 +882,7 @@
             textInput.value = selectedFileText;
           }
 
+          dispatchDocumentLoaded(file, selectedFileText);
           progress(
             100,
             'Файл прочитан. Можно переводить.'
@@ -880,6 +899,7 @@
           selectedFileText = '';
           selectedTranslatedFile = null;
           if (textInput) textInput.value = '';
+          dispatchDocumentCleared();
           $('fileChip')?.classList.add('is-hidden');
 
           showError(

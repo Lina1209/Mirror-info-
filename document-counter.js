@@ -17,6 +17,11 @@
     const words = (value.trim().match(/\S+/g) || []).length;
     if (!value.trim()) {
       panel.classList.add('hidden');
+      const calcChars = $('calcChars');
+      if (calcChars && calcChars.value !== '') {
+        calcChars.value = '';
+        calcChars.dispatchEvent(new Event('input', { bubbles: true }));
+      }
       return;
     }
     const standardPages = chars / CHARS_PER_PAGE;
