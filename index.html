@@ -76,7 +76,7 @@
                 <div class="mk-hero__intro">
                     <span class="mk-eyebrow"><span class="mk-eyebrow__line" aria-hidden="true"></span>Онлайн-перевод документов</span>
                     <h1 id="hero-title" class="mk-hero__title">Переведите текст из документа</h1>
-                    <p class="mk-hero__lead">Загрузите файл Word, PDF, EPUB, FB2, текстовый документ или фото страницы. Сервис извлечёт или распознает текст, подготовит его к переводу и покажет результат для просмотра, копирования и скачивания в TXT. Исходная вёрстка документа пока не сохраняется.</p>
+                    <p class="mk-hero__lead">Загрузите документ Word, Excel, PowerPoint, EPUB, FB2, RTF, текстовый файл, PDF или изображение. Для поддерживаемых форматов перевод сохраняется в исходном формате с сохранением структуры и нетекстовых элементов. Сканированные PDF и фото обрабатываются через OCR; обычные PDF с текстовым слоем пока не экспортируются с гарантированным сохранением вёрстки. Сложные фоны и макеты могут потребовать ручной проверки.</p>
                 </div>
             </div>
         </section>
@@ -238,7 +238,7 @@
                                 <div class="flex flex-wrap gap-2">
                                     <button type="button" id="viewBtn" class="mk-btn mk-btn--ghost mk-btn--sm"><i class="fa-regular fa-eye"></i> Просмотр</button>
                                     <button type="button" id="copyBtn" class="mk-btn mk-btn--ghost mk-btn--sm"><i class="fa-regular fa-copy"></i> Копировать</button>
-                                    <button type="button" id="downloadBtn" class="mk-btn mk-btn--primary mk-btn--sm"><i class="fa-solid fa-download"></i> Скачать перевод (.txt)</button>
+                                    <button type="button" id="downloadBtn" class="mk-btn mk-btn--primary mk-btn--sm"><i class="fa-solid fa-download"></i> <span id="downloadBtnLabel">Скачать перевод (.txt)</span></button>
                                 </div>
                             </div>
                             <div id="resultPane" class="mk-pane mt-4"><div id="resultText" class="mk-pane__text"></div></div>

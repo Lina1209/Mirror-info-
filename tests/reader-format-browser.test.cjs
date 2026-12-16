@@ -2,6 +2,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { chromium } = require('playwright');
 
+const indexHtml = fs.readFileSync('index.html', 'utf8');
+const translatorSource = fs.readFileSync('translate-core.js', 'utf8');
+assert.match(indexHtml, /id="downloadBtnLabel"/, 'Download button must expose a dynamic filename label');
+assert.doesNotMatch(indexHtml, /Исходная вёрстка документа пока не сохраняется/, 'Landing page must not claim all source layout is discarded');
+assert.match(translatorSource, /Скачать перевод \(\.\$\{extension\.toLowerCase\(\)\}\)/, 'Download label must show the actual exported extension');
 const readerHtml = fs.readFileSync('book.html', 'utf8');
 assert.match(
   readerHtml,
