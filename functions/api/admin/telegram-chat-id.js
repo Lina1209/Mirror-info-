@@ -1,10 +1,15 @@
+import { json } from '../../_lib/orders.js';
+import { verifyCloudflareAccess } from '../../_lib/access.js';
+
 export async function onRequestGet({ request, env }) {
-  if (!request.headers.get('Cf-Access-Jwt-Assertion')) {
-    return new Response('Требуется авторизация', { status: 401 });
+  const authError = await verifyCloudflareAccess(request, env);
+
+  if (authError) {
+    return json({ ok: false, error: 'Требуется авторизация.', code: authError }, 401);
   }
 
   if (!env.TELEGRAM_BOT_TOKEN) {
-    return Response.json({ ok: false, error: 'Токен не настроен' }, { status: 503 });
+    return json({ ok: false, error: 'Токен не настроен.' }, 503);
   }
 
   try {
@@ -14,35 +19,32 @@ export async function onRequestGet({ request, env }) {
 
     const data = await response.json();
 
-    if (!data.ok) {
-      return Response.json({
+    if (!response.ok || !data.ok) {
+      return json({
         ok: false,
         error: 'Telegram не вернул обновления. Проверьте настройки бота.'
-      }, { status: 502 });
+      }, 502);
     }
 
-    const messages = (data.result || [])
+    const chats = (data.result || [])
       .filter(item => item.message?.chat?.type === 'private')
       .map(item => ({
         chat_id: item.message.chat.id,
         username: item.message.from?.username || ''
       }));
 
-    if (!messages.length) {
-      return Response.json({
+    if (!chats.length) {
+      return json({
         ok: false,
         error: 'Сообщение не найдено. Отправьте боту слово Тест.'
       });
     }
 
-    return Response.json({
-      ok: true,
-      chats: messages
-    });
+    return json({ ok: true, chats });
   } catch (_) {
-    return Response.json({
+    return json({
       ok: false,
       error: 'Не удалось связаться с Telegram.'
-    }, { status: 502 });
+    }, 502);
   }
 }
