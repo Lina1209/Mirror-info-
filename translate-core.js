@@ -703,6 +703,13 @@
         : 'Результат можно скопировать или скачать как TXT.';
     }
 
+    const extension = selectedTranslatedFile?.filename?.match(/\.([^.]+)$/)?.[1];
+    if ($('downloadBtnLabel')) {
+      $('downloadBtnLabel').textContent = selectedTranslatedFile?.filename && extension
+        ? `Скачать перевод (.${extension.toLowerCase()})`
+        : 'Скачать результат (.txt)';
+    }
+
     $('resultWrap')?.classList.remove('hidden');
   }
 
