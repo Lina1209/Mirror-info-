@@ -20,7 +20,7 @@ jobs:
       - name: Check translator JavaScript
         run: |
           node --check translate-core.js
-          node --check functions/api/translate.js
+          node --input-type=module --check < functions/api/translate.js
           node --check tests/translation-provider.test.cjs
           node --check tests/empty-translation-browser.test.cjs
           node --check document-counter.js
