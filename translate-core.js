@@ -631,11 +631,17 @@
       attempt++
     ) {
       try {
-        return await window.AppAPI.translate(
+        const translated = await window.AppAPI.translate(
           text,
           source,
           target
         );
+
+        if (typeof translated !== 'string' || !translated.trim()) {
+          throw new Error('Переводчик вернул пустой фрагмент. Повторяем запрос.');
+        }
+
+        return translated;
       } catch (error) {
         lastError = error;
 
