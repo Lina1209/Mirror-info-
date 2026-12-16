@@ -23,6 +23,12 @@ jobs:
           node --check document-package-processor.js
           node --check epub-fb2-processor.js
           node --check visual-document-processor.js
+          node --check tests/cloudflare-access.test.cjs
+          node --input-type=module --check < functions/_lib/access.js
+          node --input-type=module --check < functions/api/admin/orders.js
+          node --input-type=module --check < functions/api/admin/telegram-chat-id.js
+      - name: Test Cloudflare Access JWT verification
+        run: node tests/cloudflare-access.test.cjs
       - name: Install browser test dependencies
         run: |
           npm install --no-save jszip@3.10.1 playwright
