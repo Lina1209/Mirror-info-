@@ -2,7 +2,20 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { chromium } = require('playwright');
 
-const routeSource = fs.readFileSync('functions/api/translate.js', 'utf8');
+const routeSource = fs.readFileSync('functions/api/translate.js', 'utf8')
+  .replace(
+    "import { json } from '../_lib/orders.js';",
+    `function json(data, status = 200) {
+      return new Response(JSON.stringify(data), {
+        status,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff'
+        }
+      });
+    }`
+  );
 const clientSource = fs.readFileSync('api.js', 'utf8');
 
 async function loadRoute() {
