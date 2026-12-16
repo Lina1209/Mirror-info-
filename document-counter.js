@@ -13,7 +13,7 @@
     const panel = $('documentStats');
     if (!panel) return;
     const value = String(text || '');
-    const chars = value.length;
+    const chars = Array.from(value).length;
     const words = (value.trim().match(/\S+/g) || []).length;
     if (!value.trim()) {
       panel.classList.add('hidden');
@@ -42,9 +42,14 @@
       calcChars.dispatchEvent(new Event('input', { bubbles: true }));
     }
     const calcFormat = $('calcFormat');
-    const ext = String(details.fileName || '').split('.').pop().toLowerCase();
+    const fileName = String(details.fileName || '').toLowerCase();
+    const ext = fileName.endsWith('.fb2.zip') ? 'fb2.zip' : fileName.split('.').pop();
     const category = ['pdf','jpg','jpeg','png','webp','tif','tiff','bmp'].includes(ext)
-      ? 'scan' : (['docx','epub','fb2','rtf'].includes(ext) ? 'document' : 'text');
+      ? 'scan'
+      : ([
+          'docx','docm','xlsx','xlsm','pptx','pptm',
+          'odt','ods','odp','epub','fb2','fb2.zip','rtf'
+        ].includes(ext) ? 'document' : 'text');
     if (calcFormat && Array.from(calcFormat.options).some(o => o.value === category)) {
       calcFormat.value = category;
       calcFormat.dispatchEvent(new Event('change', { bubbles: true }));
