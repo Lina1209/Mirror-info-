@@ -98,6 +98,32 @@ async function main() {
     assert.equal(pdfStats.calculatorFormat, 'scan');
     assert.ok(Number(pdfStats.characters.replace(/\D/g, '')) > 25);
 
+    const formatChecks = await page.evaluate(() => {
+      const dispatch = (fileName, text = 'A😀') => {
+        window.dispatchEvent(new CustomEvent('mirror-info:document-loaded', {
+          detail: { fileName, text }
+        }));
+        return {
+          format: document.querySelector('#calcFormat').value,
+          characters: document.querySelector('#docStatCharacters').textContent
+        };
+      };
+      return {
+        xlsx: dispatch('table.xlsx'),
+        pptx: dispatch('slides.pptx'),
+        odt: dispatch('letter.odt'),
+        fb2zip: dispatch('book.fb2.zip'),
+        rtf: dispatch('notes.rtf'),
+        jpeg: dispatch('photo.jpeg')
+      };
+    });
+    for (const name of ['xlsx', 'pptx', 'odt', 'fb2zip', 'rtf']) {
+      assert.equal(formatChecks[name].format, 'document', `${name} must use document pricing`);
+    }
+    assert.equal(formatChecks.jpeg.format, 'scan', 'JPEG must use scan pricing');
+    assert.equal(formatChecks.fb2zip.characters, '2',
+      'Unicode code-point counting must count a supplementary-plane symbol as one character');
+
     await page.locator('#clearBtn').click();
     await page.waitForFunction(() => document.querySelector('#documentStats').classList.contains('hidden'));
     assert.equal(await page.locator('#calcChars').inputValue(), '',
