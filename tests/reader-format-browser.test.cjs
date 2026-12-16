@@ -117,6 +117,14 @@ async function main() {
     });
     assert.equal(visualEmptyResults.length, 4);
     for (const outcome of visualEmptyResults) assert.match(outcome, /пустой или некорректный фрагмент/i);
+    const noOcrTextError = await visualEmptyPage.evaluate(async () => {
+      window.Tesseract = { async createWorker() { return { async recognize() { return { data: { lines: [] } }; } }; } };
+      const canvas = document.createElement('canvas'); canvas.width=80; canvas.height=40;
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      try { await MirrorVisualProcessor.translate(new File([blob], 'blank.png', {type:'image/png'}), async () => 'unused', () => {}); return ''; }
+      catch (error) { return error.message; }
+    });
+    assert.match(noOcrTextError, /не найден читаемый текст/i, 'Image export must reject files with no recognized text');
     await visualEmptyPage.close();
 
     const backgroundSafety = await page.evaluate(async () => {
