@@ -9,6 +9,16 @@ assert.match(
   'Reader speech must read the active physical page when Turn.js fallback is active'
 );
 
+assert.doesNotMatch(
+  readerHtml,
+  /querySelectorAll\('p,\s*div'\)/,
+  'EPUB import must not collect both paragraphs and their parent divs'
+);
+assert.match(
+  readerHtml,
+  /if\s*\(buffer\.length\)\s*\{\s*chapters\.push\(\{\s*heading:\s*`Страницы \$\{bufferStartPage\}–\$\{bufferEndPage\}`/s,
+  'PDF import must flush its final text buffer even when the last physical page is blank'
+);
 async function main() {
   const browser = await chromium.launch({ headless: true });
   try {

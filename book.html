@@ -1094,7 +1094,9 @@
                     // убираем скрипты и стили
                     doc.querySelectorAll('script, style, nav').forEach(el => el.remove());
                     const heading = doc.querySelector('h1, h2, title')?.textContent?.trim() || `Глава ${i + 1}`;
-                    const paragraphs = Array.from(doc.querySelectorAll('p, div'))
+                    // Read paragraph nodes only. Including both <p> and their
+                    // parent <div> duplicates the same chapter text in many EPUBs.
+                    const paragraphs = Array.from(doc.querySelectorAll('p'))
                         .map(el => el.textContent.trim())
                         .filter(t => t.length > 20);
                     // если мало p — берём весь текст
@@ -1155,23 +1157,37 @@
                 const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
                 const chapters = [];
                 let buffer = [];
-                let pageCount = 0;
+                let bufferStartPage = null;
+                let bufferEndPage = null;
 
                 for (let i = 1; i <= pdf.numPages; i++) {
                     const page = await pdf.getPage(i);
                     const content = await page.getTextContent();
                     const pageText = content.items.map(it => it.str).join(' ').replace(/\s+/g, ' ').trim();
                     if (!pageText) continue;
+                    if (!buffer.length) bufferStartPage = i;
                     buffer.push(pageText);
-                    pageCount++;
-                    // группируем примерно по 3–4 страницам в «главу»
-                    if (buffer.length >= 3 || i === pdf.numPages) {
+                    bufferEndPage = i;
+
+                    // Группируем текстовые страницы; пустые страницы не сбрасывают буфер.
+                    if (buffer.length >= 3) {
                         chapters.push({
-                            heading: `Страницы ${i - buffer.length + 1}–${i}`,
+                            heading: `Страницы ${bufferStartPage}–${bufferEndPage}`,
                             paragraphs: buffer
                         });
                         buffer = [];
+                        bufferStartPage = null;
+                        bufferEndPage = null;
                     }
+                }
+
+                // Последние текстовые страницы должны сохраниться, даже если PDF
+                // заканчивается пустой страницей.
+                if (buffer.length) {
+                    chapters.push({
+                        heading: `Страницы ${bufferStartPage}–${bufferEndPage}`,
+                        paragraphs: buffer
+                    });
                 }
 
                 if (!chapters.length) throw new Error('В PDF не найден извлекаемый текст (возможно, это скан без OCR)');
