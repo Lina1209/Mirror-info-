@@ -29,19 +29,21 @@
             <h1 class="mk-section__title">Личный кабинет</h1>
             <div class="grid gap-4 sm:grid-cols-2 mb-8">
                 <div class="mk-card p-5">
-                    <span class="text-sm font-semibold text-[var(--text-muted)]">Бесплатный лимит</span>
-                    <p class="mt-2 text-2xl font-bold"><span id="accTrialLeft">3</span> из 3 файлов</p>
+                    <span class="text-sm font-semibold text-[var(--text-muted)]">Хранение истории</span>
+                    <p class="mt-2 text-2xl font-bold">На этом устройстве</p>
+                    <p class="mt-1 text-sm text-[var(--text-muted)]">Только краткие сведения без телефона и email.</p>
                 </div>
                 <div class="mk-card p-5">
-                    <span class="text-sm font-semibold text-[var(--text-muted)]">Оформлено заявок</span>
+                    <span class="text-sm font-semibold text-[var(--text-muted)]">Заявок в локальной истории</span>
                     <p id="accOrdersCount" class="mt-2 text-2xl font-bold">0</p>
                 </div>
             </div>
+            <p class="mb-5 text-sm text-[var(--text-muted)]">Здесь видны заявки, отправленные с этого браузера. Серверные заявки хранятся отдельно; полный список и управление доступны владельцу в защищённой админ-панели.</p>
 
             <div class="mk-card mk-workbench">
                 <div class="flex items-center justify-between gap-3 mb-4">
                     <h2 class="text-lg font-bold">История ваших заявок</h2>
-                    <button type="button" id="clearHistoryBtn" class="mk-btn mk-btn--ghost mk-btn--sm hidden">Очистить</button>
+                    <button type="button" id="clearHistoryBtn" class="mk-btn mk-btn--ghost mk-btn--sm hidden">Очистить историю на устройстве</button>
                 </div>
                 <div id="ordersList" class="space-y-3"></div>
             </div>
@@ -68,32 +70,78 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
-            const trialSaved = localStorage.getItem('mirror_translator_free_left');
-            document.getElementById('accTrialLeft').textContent = trialSaved === null ? 3 : Math.max(0, parseInt(trialSaved, 10));
             const ordersList = document.getElementById('ordersList');
             const clearBtn = document.getElementById('clearHistoryBtn');
+            const count = document.getElementById('accOrdersCount');
+            const storageKey = 'mirror_translator_orders';
+
+            function readOrders() {
+                try {
+                    const value = JSON.parse(localStorage.getItem(storageKey) || '[]');
+                    return Array.isArray(value) ? value.slice(0, 50) : [];
+                } catch (_) {
+                    return [];
+                }
+            }
+
+            function addLine(parent, label, value) {
+                const line = document.createElement('p');
+                line.className = 'mt-1 text-sm';
+                const strong = document.createElement('strong');
+                strong.textContent = label;
+                line.append(strong, document.createTextNode(' ' + String(value || '—')));
+                parent.appendChild(line);
+            }
 
             function render() {
-                const orders = JSON.parse(localStorage.getItem('mirror_translator_orders') || '[]');
-                document.getElementById('accOrdersCount').textContent = orders.length;
+                const orders = readOrders();
+                count.textContent = String(orders.length);
+                ordersList.replaceChildren();
+                clearBtn.classList.toggle('hidden', !orders.length);
+
                 if (!orders.length) {
-                    clearBtn.classList.add('hidden');
-                    ordersList.innerHTML = '<p class="text-sm text-[var(--text-muted)]">Заявок пока нет.</p>';
+                    const empty = document.createElement('p');
+                    empty.className = 'text-sm text-[var(--text-muted)]';
+                    empty.textContent = 'Заявок с этого устройства пока нет.';
+                    ordersList.appendChild(empty);
                     return;
                 }
-                clearBtn.classList.remove('hidden');
-                ordersList.innerHTML = [...orders].reverse().map(o => `
-                    <div class="p-4 rounded-xl border border-[var(--border-color)] bg-[var(--surface-alt)]">
-                        <div class="flex justify-between font-bold text-sm">
-                            <span class="text-[var(--primary-color)]">#${o.id}</span>
-                            <span class="mk-pill">${o.status || 'Новая'}</span>
-                        </div>
-                        <p class="mt-1 font-semibold">${o.service} (${o.lang})</p>
-                        <p class="text-sm text-[var(--text-muted)]">Объём: ${o.chars} симв. · Оценка: ${o.estimate}</p>
-                    </div>
-                `).join('');
+
+                for (const order of orders) {
+                    const card = document.createElement('article');
+                    card.className = 'p-4 rounded-xl border border-[var(--border-color)] bg-[var(--surface-alt)]';
+
+                    const header = document.createElement('div');
+                    header.className = 'flex flex-wrap justify-between gap-2 font-bold text-sm';
+                    const id = document.createElement('span');
+                    id.className = 'text-[var(--primary-color)]';
+                    id.textContent = '#' + String(order.id || '—');
+                    const status = document.createElement('span');
+                    status.className = 'mk-pill';
+                    status.textContent = String(order.status || 'Новая');
+                    header.append(id, status);
+                    card.appendChild(header);
+
+                    addLine(card, 'Услуга:', order.service);
+                    addLine(card, 'Язык:', order.lang);
+                    addLine(card, 'Формат:', order.format);
+                    addLine(card, 'Объём:', Number(order.chars || 0).toLocaleString('ru-RU') + ' симв.');
+                    addLine(card, 'Оценка:', order.estimate);
+
+                    if (order.createdAt) {
+                        const date = new Date(order.createdAt);
+                        if (!Number.isNaN(date.getTime())) {
+                            addLine(card, 'Дата:', date.toLocaleString('ru-RU'));
+                        }
+                    }
+                    ordersList.appendChild(card);
+                }
             }
-            clearBtn.addEventListener('click', () => { localStorage.removeItem('mirror_translator_orders'); render(); });
+
+            clearBtn.addEventListener('click', () => {
+                localStorage.removeItem(storageKey);
+                render();
+            });
             render();
         });
     </script>
