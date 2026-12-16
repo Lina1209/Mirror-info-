@@ -117,7 +117,10 @@ async function main() {
     });
     assert.equal(visualEmptyResults.length, 4);
     for (const outcome of visualEmptyResults) assert.match(outcome, /пустой или некорректный фрагмент/i);
-    const noOcrTextError = await visualEmptyPage.evaluate(async () => {
+    const noOcrPage = await browser.newPage();
+    await noOcrPage.setContent('<!doctype html><html><head></head><body></body></html>');
+    await noOcrPage.addScriptTag({ content: fs.readFileSync('visual-document-processor.js', 'utf8') });
+    const noOcrTextError = await noOcrPage.evaluate(async () => {
       window.Tesseract = { async createWorker() { return { async recognize() { return { data: { lines: [] } }; } }; } };
       const canvas = document.createElement('canvas'); canvas.width=80; canvas.height=40;
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
@@ -125,6 +128,7 @@ async function main() {
       catch (error) { return error.message; }
     });
     assert.match(noOcrTextError, /не найден читаемый текст/i, 'Image export must reject files with no recognized text');
+    await noOcrPage.close();
     await visualEmptyPage.close();
 
     const backgroundSafety = await page.evaluate(async () => {
