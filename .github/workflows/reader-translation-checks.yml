@@ -23,6 +23,8 @@ jobs:
           node --check document-package-processor.js
           node --check epub-fb2-processor.js
           node --check visual-document-processor.js
+          node --check order.js
+          node --check tests/account-history-browser.test.cjs
           node --check tests/cloudflare-access.test.cjs
           node --input-type=module --check < functions/_lib/access.js
           node --input-type=module --check < functions/api/admin/orders.js
@@ -33,6 +35,8 @@ jobs:
         run: |
           npm install --no-save jszip@3.10.1 playwright
           npx playwright install --with-deps chromium
+      - name: Test customer order history and safe rendering
+        run: node tests/account-history-browser.test.cjs
       - name: Test DOCX and XLSX package preservation
         run: node tests/document-package-preservation.test.cjs
       - name: Test EPUB, FB2, image and scanned-PDF pipelines
