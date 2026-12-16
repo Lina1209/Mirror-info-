@@ -914,8 +914,13 @@
                     stopSpeech();
                     return;
                 }
-                const currentPageNum = $('#flipbook').turn('page');
-                const pageEl = $(`#flipbook .p${currentPageNum} .page-content`);
+                const $flipbook = $('#flipbook');
+                const currentPageNum = $flipbook.turn('page');
+                // Turn.js assigns .pN classes; the lightweight fallback instead marks
+                // the active physical page with .is-active.
+                const pageEl = $flipbook.hasClass('reader-fallback')
+                    ? $flipbook.children().eq(currentPageNum - 1).find('.page-content')
+                    : $flipbook.find(`.p${currentPageNum} .page-content`);
                 const textToRead = pageEl.text().trim();
                 if (!textToRead) return alert('Откройте текстовую страницу книги для чтения вслух.');
 
