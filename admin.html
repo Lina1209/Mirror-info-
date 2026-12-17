@@ -31,6 +31,18 @@
         </div>
         <button type="button" id="refreshOrders" class="mk-btn mk-btn--ghost mk-btn--sm"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Обновить</button>
       </div>
+      <section class="mk-card mk-workbench mb-6" aria-labelledby="pricingTitle">
+        <div class="mb-4">
+          <h2 id="pricingTitle" class="text-xl font-bold">Тарифы и расчёт стоимости</h2>
+          <p class="text-sm text-[var(--text-muted)]">Изменения сохраняются на сервере и применяются в публичном калькуляторе.</p>
+        </div>
+        <div id="pricingMessage" class="hidden mb-3" role="status"></div>
+        <div id="adminPricingForm" class="grid gap-4 sm:grid-cols-2"></div>
+        <div class="mt-4 flex flex-wrap gap-3">
+          <button type="button" id="savePricing" class="mk-btn mk-btn--primary">Сохранить тарифы</button>
+          <button type="button" id="resetPricing" class="mk-btn mk-btn--ghost">Вернуть текущие значения по умолчанию</button>
+        </div>
+      </section>
       <div id="adminMessage" class="hidden mk-alert mb-4" role="status"></div>
       <div id="adminOrdersContainer" class="grid gap-4" aria-live="polite"></div>
     </div>

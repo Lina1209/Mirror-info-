@@ -22,3 +22,10 @@ CREATE TABLE IF NOT EXISTS order_rate_limits (
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS order_rate_limits_idx ON order_rate_limits(ip_hash, created_at);
+
+-- Owner-managed site settings
+CREATE TABLE IF NOT EXISTS site_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
