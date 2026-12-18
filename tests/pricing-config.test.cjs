@@ -32,11 +32,13 @@ async function main() {
   assert.match(admin, /request\.method === 'PUT'/);
   assert.match(admin, /INSERT INTO site_settings/);
   assert.match(admin, /pricing_table_unavailable/);
+  assert.match(admin, /Не удалось сохранить тарифы\.', code: 'pricing_table_unavailable'/);
   assert.match(publicRoute, /request\.method !== 'GET'/);
   assert.doesNotMatch(publicRoute, /INSERT INTO|UPDATE site_settings/);
   const adminClient = fs.readFileSync(path.join(root, 'admin.js'), 'utf8');
   assert.match(adminClient, /error\.code = data\.code/);
   assert.match(adminClient, /error\.code === 'pricing_table_unavailable'/);
+  assert.match(adminClient, /async function savePricing\(\)[\s\S]*?error\.code === 'pricing_table_unavailable'/);
 
   process.stdout.write('Pricing configuration tests: OK\\n');
 }
