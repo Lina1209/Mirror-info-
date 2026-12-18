@@ -105,7 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
       throw new Error('Сессия Cloudflare Access истекла. Обновите страницу и войдите снова.');
     if (response.status === 404) { const missing = new Error('missing-api'); missing.code = 'missing-api'; throw missing; }
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || `Ошибка сервера (${response.status}).`);
+    if (!response.ok) { const error = new Error(data.error || `Ошибка сервера (${response.status}).`); error.code = data.code; throw error; }
     return data;
   }
   const groupLabels = {
@@ -159,7 +159,8 @@ document.addEventListener('DOMContentLoaded', () => {
       renderPricing(result.pricing || defaults);
       if (result.source === 'default') showPricingMessage('Пока используются исходные значения. Сохраните тарифы после проверки.', false);
     } catch (error) {
-      showPricingMessage(error.message + ' Если миграция 0002 ещё не применена, сначала примените её в D1.', true);
+      const migrationHint = error.code === 'pricing_table_unavailable' ? ' Примените миграцию 0002 в D1 и повторите попытку.' : '';
+      showPricingMessage(error.message + migrationHint, true);
     }
   }
   async function savePricing() {
