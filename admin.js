@@ -172,8 +172,10 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify({ pricing })
       });
       renderPricing(result.pricing); showPricingMessage('Тарифы сохранены. Публичный калькулятор использует новые значения.');
-    } catch (error) { showPricingMessage(error.message, true); }
-    finally { savePricingButton.disabled = false; }
+    } catch (error) {
+      const migrationHint = error.code === 'pricing_table_unavailable' ? ' Примените миграцию 0002 в D1 и повторите попытку.' : '';
+      showPricingMessage(error.message + migrationHint, true);
+    } finally { savePricingButton.disabled = false; }
   }
   async function loadOrders() {
     container.textContent = 'Загружаем заявки…';
