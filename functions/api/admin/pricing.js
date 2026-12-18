@@ -37,7 +37,7 @@ export async function onRequest({ request, env }) {
       return json({ ok: true, pricing: input.pricing });
     } catch (error) {
       console.error('Admin pricing save failed', error);
-      return json({ error: 'Не удалось сохранить тарифы. Проверьте применение миграции базы данных.' }, 503);
+      return json({ error: 'Не удалось сохранить тарифы.', code: 'pricing_table_unavailable' }, 503);
     }
   }
 
