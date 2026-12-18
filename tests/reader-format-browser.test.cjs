@@ -7,6 +7,9 @@ const translatorSource = fs.readFileSync('translate-core.js', 'utf8');
 assert.match(indexHtml, /id="downloadBtnLabel"/, 'Download button must expose a dynamic filename label');
 assert.doesNotMatch(indexHtml, /Исходная вёрстка документа пока не сохраняется/, 'Landing page must not claim all source layout is discarded');
 assert.match(translatorSource, /Скачать перевод \(\.\$\{extension\.toLowerCase\(\)\}\)/, 'Download label must show the actual exported extension');
+assert.match(translatorSource, /const translationSelection = selectionVersion/, 'A translation must capture the active file selection version');
+assert.match(translatorSource, /if \\(!isCurrentTranslation\\(\\)\\) return;/, 'Stale translation results must be discarded after asynchronous work');
+assert.match(translatorSource, /const translatedFile = await window\\.MirrorPackageProcessor\\.translate/, 'Package translation must remain local until its selection is revalidated');
 const readerHtml = fs.readFileSync('book.html', 'utf8');
 assert.match(
   readerHtml,
