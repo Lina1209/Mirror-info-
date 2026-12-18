@@ -1017,6 +1017,9 @@
             return;
           }
 
+          // A newer file selection invalidates any translation still in flight.
+          const translationSelection = selectionVersion;
+          const isCurrentTranslation = () => translationSelection === selectionVersion;
           translateBtn.disabled = true;
 
           try {
@@ -1043,28 +1046,37 @@
               return output;
             };
             if (selectedFile && window.MirrorPackageProcessor?.extensions.includes(fileExt)) {
+              const sourceFile = selectedFile;
               await ensureJSZip();
+              if (!isCurrentTranslation()) return;
               progress(72, 'Сохраняем структуру исходного документа…');
-              selectedTranslatedFile = await window.MirrorPackageProcessor.translate(
-                selectedFile,
+              const translatedFile = await window.MirrorPackageProcessor.translate(
+                sourceFile,
                 translateVisualText,
                 label => progress(72, label)
               );
-              result = selectedTranslatedFile.translatedText || source;
+              if (!isCurrentTranslation()) return;
+              selectedTranslatedFile = translatedFile;
+              result = translatedFile.translatedText || source;
             } else if (selectedFile && window.MirrorVisualProcessor?.extensions.includes(fileExt)) {
+              const sourceFile = selectedFile;
               progress(72, 'Распознаём страницы и сохраняем их исходный вид…');
-              selectedTranslatedFile = await window.MirrorVisualProcessor.translate(
-                selectedFile,
+              const translatedFile = await window.MirrorVisualProcessor.translate(
+                sourceFile,
                 translateVisualText,
                 label => progress(72, label)
               );
-              result = selectedTranslatedFile.translatedText || source;
+              if (!isCurrentTranslation()) return;
+              selectedTranslatedFile = translatedFile;
+              result = translatedFile.translatedText || source;
             } else if (selectedFile) {
               throw new Error('Для этого формата пока нет безопасного экспорта с сохранением исходной структуры. Оригинал остаётся нетронутым.');
             } else {
               result = await translateInParts(source);
+              if (!isCurrentTranslation()) return;
             }
 
+            if (!isCurrentTranslation()) return;
             showResult(selectedFile, result);
 
             progress(
@@ -1075,6 +1087,7 @@
             setTimeout(hideProgress, 800);
 
           } catch (error) {
+            if (!isCurrentTranslation()) return;
             hideProgress();
 
             showError(
