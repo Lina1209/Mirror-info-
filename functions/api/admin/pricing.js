@@ -19,7 +19,7 @@ export async function onRequest({ request, env }) {
       return json({ pricing: mergePricing(JSON.parse(row.value)), source: 'saved' });
     } catch (error) {
       console.error('Admin pricing read failed', error);
-      return json({ error: 'Не удалось загрузить тарифы.' }, 503);
+      return json({ error: 'Не удалось загрузить тарифы.', code: 'pricing_table_unavailable' }, 503);
     }
   }
 
