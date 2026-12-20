@@ -59,7 +59,7 @@ async function main() {
     'Expired token must be rejected'
   );
 
-  const validToken = makeToken({ aud: [audience, 'another-audience'] });
+  const validToken = makeToken({ aud: [audience, 'another-audience'], email: 'mila997@yandex.ru' });
   globalThis.fetch = async () => new Response(JSON.stringify({ keys: [jwk] }), {
     status: 200,
     headers: { 'Content-Type': 'application/json' }
@@ -68,6 +68,22 @@ async function main() {
     await verifyCloudflareAccess(request(validToken), { CF_ACCESS_TEAM: team, CF_ACCESS_AUD: audience }),
     null,
     'Correctly signed token with matching issuer and audience must pass'
+  );
+
+  assert.equal(
+    await verifyCloudflareAccess(request(makeToken({ email: 'other@example.com' })), {
+      CF_ACCESS_TEAM: team, CF_ACCESS_AUD: audience
+    }),
+    'access_email_not_allowed',
+    'A correctly signed token for any other email must be rejected'
+  );
+
+  assert.equal(
+    await verifyCloudflareAccess(request(makeToken({ email: 'MILA997@YANDEX.RU' })), {
+      CF_ACCESS_TEAM: team, CF_ACCESS_AUD: audience
+    }),
+    null,
+    'The owner email comparison must be case-insensitive'
   );
 
   const forged = makeToken({}, Buffer.alloc(256, 7));

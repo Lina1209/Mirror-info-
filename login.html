@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Вход и регистрация — Mirror-info</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="mk-header">
+    <div class="mk-shell mk-header__inner">
+      <a href="index.html" class="mk-brand">
+        <span class="mk-brand__mark"><i class="fa-solid fa-clone" aria-hidden="true"></i></span>
+        <span><span class="mk-brand__name">Mirror-info</span><span class="mk-brand__tag">личный кабинет</span></span>
+      </a>
+      <nav class="mk-nav" aria-label="Основная навигация">
+        <a href="index.html" class="mk-nav-link">Главная</a>
+        <a href="account.html" class="mk-nav-link">Кабинет</a>
+        <a href="book.html" class="mk-nav-link">Читалка</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 py-10">
+    <div class="mk-shell max-w-2xl mx-auto">
+      <section class="mk-card mk-workbench p-6 sm:p-8">
+        <div class="text-center mb-6">
+          <span class="mk-brand__mark inline-flex mb-4"><i class="fa-solid fa-user-shield" aria-hidden="true"></i></span>
+          <h1 class="mk-section__title">Вход / регистрация</h1>
+          <p class="mt-2 text-sm text-[var(--text-muted)]">Без пароля — подтверждение входа одноразовым кодом на почту.</p>
+        </div>
+
+        <div class="rounded-xl border p-4 mb-5">
+          <p class="text-sm font-semibold">Учётная запись владельца</p>
+          <p class="mt-1 text-lg font-bold">mila997@yandex.ru</p>
+          <p class="mt-2 text-sm text-[var(--text-muted)]">Этот адрес закреплён за владельцем Mirror-info. Только подтверждённый вход с него открывает управление заявками и тарифами.</p>
+        </div>
+
+        <ol class="space-y-3 text-sm mb-6">
+          <li class="flex gap-3"><span class="mk-pill">1</span><span>Нажми «Продолжить по email».</span></li>
+          <li class="flex gap-3"><span class="mk-pill">2</span><span>На странице Cloudflare Access введи адрес владельца и запроси одноразовый код.</span></li>
+          <li class="flex gap-3"><span class="mk-pill">3</span><span>Открой письмо, введи код — при первом подтверждённом входе Access создаст запись входа автоматически.</span></li>
+        </ol>
+
+        <a href="/admin.html" class="mk-btn mk-btn--primary w-full justify-center">
+          <i class="fa-solid fa-envelope" aria-hidden="true"></i> Продолжить по email
+        </a>
+        <p class="mt-4 text-xs text-[var(--text-muted)]">Если вместо формы входа появится ошибка доступа, владелец ещё не добавлен в Access policy или не включён способ входа One-time PIN. См. инструкцию по настройке ниже.</p>
+      </section>
+      <section class="mk-card p-5 mt-5">
+        <h2 class="font-bold">Безопасность</h2>
+        <p class="mt-2 text-sm text-[var(--text-muted)]">Код подтверждения обрабатывает Cloudflare Access. Пароли и коды не сохраняются в коде сайта. Сервер отдельно проверяет подпись токена и адрес владельца.</p>
+        <a class="inline-block mt-3 underline text-sm" href="index.html">Вернуться на главную</a>
+      </section>
+    </div>
+  </main>
+
+  <footer class="mk-footer">
+    <div class="mk-shell mk-footer__bottom"><span>© Lina Winter · Mirror-info</span><a href="index.html">На главную</a></div>
+  </footer>
+</body>
+</html>

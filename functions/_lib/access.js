@@ -19,6 +19,8 @@ function getCookie(request, name) {
  *
  * Returns null for a valid token, otherwise a stable error code.
  */
+const OWNER_EMAIL = 'mila997@yandex.ru';
+
 async function verifyCloudflareAccess(request, env) {
   const team = env.CF_ACCESS_TEAM;
   const audience = env.CF_ACCESS_AUD;
@@ -79,7 +81,13 @@ async function verifyCloudflareAccess(request, env) {
       signed
     );
 
-    return valid ? null : 'access_signature_invalid';
+    if (!valid) return 'access_signature_invalid';
+
+    // Only the explicitly designated owner may use privileged API routes.
+    const email = String(payload.email || '').trim().toLowerCase();
+    if (email !== OWNER_EMAIL) return 'access_email_not_allowed';
+
+    return null;
   } catch (error) {
     console.error('Cloudflare Access verification failed', error);
     return 'access_verification_error';
