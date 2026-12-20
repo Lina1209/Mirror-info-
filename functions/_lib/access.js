@@ -19,7 +19,7 @@ function getCookie(request, name) {
  *
  * Returns null for a valid token, otherwise a stable error code.
  */
-const OWNER_EMAIL = 'mila997@yandex.ru';
+const OWNER_EMAIL = 'haritonova-lyudm@yandex.ru';
 
 async function verifyCloudflareAccess(request, env) {
   const team = env.CF_ACCESS_TEAM;
