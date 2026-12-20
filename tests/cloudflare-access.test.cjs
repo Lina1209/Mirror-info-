@@ -59,7 +59,7 @@ async function main() {
     'Expired token must be rejected'
   );
 
-  const validToken = makeToken({ aud: [audience, 'another-audience'], email: 'mila997@yandex.ru' });
+  const validToken = makeToken({ aud: [audience, 'another-audience'], email: 'haritonova-lyudm@yandex.ru' });
   globalThis.fetch = async () => new Response(JSON.stringify({ keys: [jwk] }), {
     status: 200,
     headers: { 'Content-Type': 'application/json' }
@@ -79,7 +79,7 @@ async function main() {
   );
 
   assert.equal(
-    await verifyCloudflareAccess(request(makeToken({ email: 'MILA997@YANDEX.RU' })), {
+    await verifyCloudflareAccess(request(makeToken({ email: 'HARITONOVA-LYUDM@YANDEX.RU' })), {
       CF_ACCESS_TEAM: team, CF_ACCESS_AUD: audience
     }),
     null,
